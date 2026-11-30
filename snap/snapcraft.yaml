@@ -169,7 +169,7 @@ parts:
 
       version="$(uv pip show rockcraft | grep "Version:" | cut -d' ' -f2)"
       [ -n "$(echo $version | grep "post")" ] && grade=devel || grade=stable
-      version="${version:0:32}"
+      version="$(printf '%s' "$version" | cut -c1-32)"
       ${SNAP}/libexec/snapcraft/craftctl set version="${version%%[.+_-]}"
       ${SNAP}/libexec/snapcraft/craftctl set grade="${grade}"
 
