@@ -101,7 +101,7 @@ slug = "containers/rockcraft/docs"
 
 # Use the proxied documentation URL to ensure duplicate pages have a specific
 # canonical URL
-html_baseurl = f"https://ubuntu.com/containers/rockcraft/docs/{version_slug}/"
+html_baseurl = f"{ogp_site_url}/latest/" if release == "dev" else f"{ogp_site_url}/{major}/"
 
 sitemap_filename = "doc-sitemap.xml"
 
