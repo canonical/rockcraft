@@ -1,0 +1,152 @@
+name: armhf on arm64 canary
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/armhf-on-arm64-canary.yaml
+
+permissions: {}
+
+concurrency:
+  group: armhf-on-arm64-canary
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    name: Pack with latest/${{ matrix.channel }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # The strategy here is to build the canary using the 'edge' snaps,
+        # and also build using 'stable' as a control: if it fails on 'stable'
+        # it's likely that there's an infra outage or some other, unrelated
+        # issue.
+        channel:
+          - edge
+          - stable
+
+    steps:
+      # In principle we *could* try building the artifact if the arm64 and armhf
+      # versions are different, but that feels like inviting a whole set of
+      # issues because the craft tools aren't really meant to be used this way.
+      - name: Compare arm64 and armhf versions
+        id: versions
+        env:
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          store_info="$(
+            curl -fsSL \
+              -H "Snap-Device-Series: 16" \
+              -H "Snap-Device-Architecture: arm64" \
+              https://api.snapcraft.io/v2/snaps/info/rockcraft
+          )"
+          version_for_arch() {
+            jq -r --arg architecture "$1" --arg risk "$CHANNEL" '
+              first(
+                ."channel-map"[]
+                | select(
+                    .channel.architecture == $architecture
+                    and .channel.track == "latest"
+                    and .channel.risk == $risk
+                  )
+                | .version
+              ) // empty
+            ' <<< "$store_info"
+          }
+
+          arm64_version="$(version_for_arch arm64)"
+          armhf_version="$(version_for_arch armhf)"
+
+          echo "arm64 version: ${arm64_version:-unavailable}"
+          echo "armhf version: ${armhf_version:-unavailable}"
+
+          if [[ -n "$arm64_version" && "$arm64_version" == "$armhf_version" ]]; then
+            echo "match=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "match=false" >> "$GITHUB_OUTPUT"
+          echo "### Skipping latest/$CHANNEL" >> "$GITHUB_STEP_SUMMARY"
+          echo "The arm64 version (\`${arm64_version:-unavailable}\`) does not match the armhf version (\`${armhf_version:-unavailable}\`)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup rockcraft
+        if: steps.versions.outputs.match == 'true'
+        uses: canonical/craft-actions/rockcraft/setup@v1
+        with:
+          channel: "latest/${{ matrix.channel }}"
+
+      - name: Record build environment
+        if: steps.versions.outputs.match == 'true'
+        run: |
+          uname -a
+          dpkg --print-architecture
+          snap list rockcraft
+          snap info rockcraft
+          rockcraft version
+          lxc version
+
+      - name: Create test rock
+        if: steps.versions.outputs.match == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/armhf-on-arm64"
+          cat > "$RUNNER_TEMP/armhf-on-arm64/rockcraft.yaml" <<'EOF'
+          name: armhf-on-arm64-canary
+          base: ubuntu@26.04
+          version: "0.1"
+          summary: A minimal armhf rock built on an arm64 runner
+          description: A minimal armhf rock built on an arm64 runner
+          license: GPL-3.0
+          platforms:
+            arm64:
+            armhf:
+
+          parts:
+            hello:
+              plugin: nil
+              stage-packages:
+                - hello
+          EOF
+
+      - name: Pack armhf rock
+        if: steps.versions.outputs.match == 'true'
+        env:
+          CRAFT_BUILD_ON: armhf
+          CRAFT_DEBUG: "1"
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          cd "$RUNNER_TEMP/armhf-on-arm64"
+          rockcraft pack --verbose
+          test -f armhf-on-arm64-canary_0.1_armhf.rock
+
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          mkdir -p diagnostics/rockcraft
+          cp -a "$HOME/.local/state/rockcraft/log/." diagnostics/rockcraft/ 2>/dev/null || true
+
+          {
+            uname -a
+            dpkg --print-architecture
+            snap list rockcraft || true
+            snap info rockcraft || true
+            rockcraft version || true
+            lxc version || true
+            lxc --project=rockcraft list || true
+          } > diagnostics/environment.txt 2>&1
+
+          while IFS= read -r instance; do
+            lxc --project=rockcraft info "$instance" --show-log \
+              > "diagnostics/lxd-${instance}.log" 2>&1 || true
+          done < <(lxc --project=rockcraft list --format=csv -c n 2>/dev/null)
+
+      - name: Upload diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: armhf-on-arm64-${{ matrix.channel }}-diagnostics
+          path: diagnostics/
