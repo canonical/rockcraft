@@ -391,14 +391,8 @@ following:
 
 We can also clean the Multipass instance up.
 
-.. note::
-
-    During setup, we ran ``newgrp docker``, which opens a nested shell.
-    We may therefore need to run ``exit`` twice to return to the host.
-    Only run the first ``exit`` if that nested shell is still active.
-    Otherwise, we might accidentally exit the host shell.
-
-If the nested shell is still active, exit it. This returns us to the
+During setup, we ran ``newgrp docker``, which opens a nested shell.
+If that nested shell is still active, exit it. This returns us to the
 Multipass VM shell:
 
 .. code-block:: bash
