@@ -67,12 +67,18 @@ jobs:
           path: tests
 
       - name: Run remote-build tests
+        uses: canonical/starflow/run-spread@main
         env:
           LAUNCHPAD_TOKEN: "${{ secrets.LAUNCHPAD_TOKEN }}"
-        run: spread tests/spread/rockcraft/remote-build
+        with:
+          args: tests/spread/rockcraft/remote-build
+          junit-name: remote-build
       - name: Run large/flaky tests
         id: flaky
-        run: spread openstack:tests/spread/manual/
+        uses: canonical/starflow/run-spread@main
+        with:
+          args: openstack:tests/spread/manual/
+          junit-name: manual
 
       - name: Discard spread workers
         if: always()
