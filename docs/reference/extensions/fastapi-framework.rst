@@ -44,9 +44,11 @@ This is the complete project file that ``rockcraft init --profile fastapi-framew
 generates. Rockcraft replaces ``{{name}}`` with the project name and ``{{versioned_url}}``
 with the address of this documentation.
 
-.. literalinclude:: ../../../rockcraft/templates/fastapi-framework/rockcraft.yaml.j2
-   :caption: rockcraft.yaml
-   :language: yaml+jinja
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/fastapi-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
 
 .. _reference-fastapi-framework-project-requirements:
 
