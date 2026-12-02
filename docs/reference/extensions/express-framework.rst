@@ -55,9 +55,11 @@ This is the complete project file that ``rockcraft init --profile expressjs-fram
 generates. Rockcraft replaces ``{{name}}`` with the project name and ``{{versioned_url}}``
 with the address of this documentation.
 
-.. literalinclude:: ../../../rockcraft/templates/expressjs-framework/rockcraft.yaml.j2
-   :caption: rockcraft.yaml
-   :language: yaml+jinja
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/expressjs-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
 
 .. _reference-express-framework-project-requirements:
 

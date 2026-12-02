@@ -45,9 +45,11 @@ generates. Rockcraft replaces ``{{name}}`` with the project name, ``{{snake_name
 project name in lowercase with underscores instead of hyphens, and
 ``{{versioned_url}}`` with the address of this documentation.
 
-.. literalinclude:: ../../../rockcraft/templates/spring-boot-framework/rockcraft.yaml.j2
-   :caption: rockcraft.yaml
-   :language: yaml+jinja
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/spring-boot-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
 
 .. _reference-spring-boot-framework-project-requirements:
 
