@@ -402,13 +402,8 @@ inside the VM shell, so we need to run ``exit`` twice:
    The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
    shell.
 
-#. Leave the VM shell by running ``exit`` again:
-
-   .. code-block:: bash
-
-       exit
-
-   The prompt now shows the host shell, and we're back on the host.
+#. Leave the VM shell by running ``exit`` again. The prompt now shows the host
+   shell, and we're back on the host.
 
 From the host, we can proceed with deleting the instance:
 
