@@ -114,6 +114,14 @@ prepare: |
     tests.pkgs remove lxd
   fi
 
+  # Ensure snapd is up to date before installing/refreshing lxd (which may
+  # require newer snapd features such as snapd2.75).
+  if snap list snapd >/dev/null; then
+    retry -n 5 --wait 10 snap refresh snapd
+  else
+    retry -n 5 --wait 10 snap install snapd
+  fi
+
   # Note: check and either refresh or install, because the image might come with
   # the lxd snap pre-installed and tracking a different channel, and in this case
   # the command "snap install lxd" does *not* fail.
