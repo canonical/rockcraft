@@ -8,6 +8,24 @@ on:
       - work/check-policy # For development
 
 jobs:
+  filter:
+    runs-on: ubuntu-slim
+    permissions:
+      contents: read
+    outputs:
+      release-notes: ${{ steps.filter.outputs.release-notes }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
+        id: filter
+        with:
+          filters: |
+            release-notes:
+              - "docs/release-notes/**"
   policy:
     permissions:
       actions: read
@@ -16,6 +34,8 @@ jobs:
     uses: canonical/starflow/.github/workflows/policy.yaml@main
   python-scans:
     name: Security scan
+    needs: filter
+    if: ${{ needs.filter.outputs.release-notes == 'true' }}
     permissions:
       contents: read
     uses: canonical/starflow/.github/workflows/scan-python.yaml@main
