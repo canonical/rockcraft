@@ -109,6 +109,13 @@ Rockcraft 1.22.1
 - `#1044 <https://github.com/canonical/craft-providers/issues/1044>`_ snapd fails to start in ubuntu\@20.04 bases on hosts running Linux 7.0.0+
 - `#1444 <https://github.com/canonical/rockcraft/issues/1444>`_ Trying to pack an armhf rock on arm64 doesn't work
 
+
+Rockcraft 1.22.2
+~~~~~~~~~~~~~~~~
+
+- `#1830 <https://github.com/canonical/craft-parts/issues/1830>`_ Overlay packages lose files written to /etc/ssl/certs when Ubuntu Pro is enabled
+
+
 Contributors
 ------------
 
