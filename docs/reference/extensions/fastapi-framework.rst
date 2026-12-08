@@ -40,6 +40,17 @@ in the application's directory. To inspect the parts, services, and other config
 contributed by the extension, run ``rockcraft expand-extensions`` in the same directory as the
 ``rockcraft.yaml`` file.
 
+The collapsible block below is the complete project file that
+``rockcraft init --profile fastapi-framework``
+generates. Rockcraft replaces ``{{name}}`` with the project name and ``{{versioned_url}}``
+with the address of this documentation.
+
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/fastapi-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
+
 .. _reference-fastapi-framework-project-requirements:
 
 Project requirements
