@@ -651,7 +651,7 @@ wheels = [
 
 [[package]]
 name = "craft-providers"
-version = "3.8.2"
+version = "3.8.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
@@ -661,9 +661,9 @@ dependencies = [
     { name = "requests" },
     { name = "requests-unixsocket2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/90/5b/b4e8cb1d2eaa2978d2cda6b8cec6087c16fcd29b15d7221726c29b0c6006/craft_providers-3.8.2.tar.gz", hash = "sha256:ad3df3466c07920fb9944234cd8bbcb9b9b6d6781e4c9cdb90f77e4dec99cb70", size = 415734, upload-time = "2026-11-20T18:31:48.893Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/db/32/5bf27f9687a869a827169d9e0c0e0c51a294edc9a42472c201e3b1571108/craft_providers-3.8.3.tar.gz", hash = "sha256:460a5b9d4a705d4d83c651ace8453d2e0db0548f25a53605422ba99a9389b73b", size = 417670, upload-time = "2026-12-04T19:53:11.92Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fe/3b/a486165f98389f760ccdca2b009a4d0e0cbde0d056c557ef27718edd4e44/craft_providers-3.8.2-py3-none-any.whl", hash = "sha256:72b88532e5386f60f5246864bc044f9b61308290d1c5bda2512ef99365e19f0a", size = 119916, upload-time = "2026-11-20T18:31:47.032Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/62/a943a115a35170331cc4a299b29e353e5e4fae672e75ee7c7a9734a0f78f/craft_providers-3.8.3-py3-none-any.whl", hash = "sha256:23fb2eaee65cc52c14ffe96a04d9ab69781a127d96a0e6b52f6aea059e673a28", size = 120841, upload-time = "2026-12-04T19:53:10.291Z" },
 ]
 
 [[package]]
@@ -2561,7 +2561,7 @@ requires-dist = [
     { name = "craft-cli", specifier = ">=3.4.1" },
     { name = "craft-parts", specifier = ">=2.38.3" },
     { name = "craft-platforms", specifier = ">=0.12.0" },
-    { name = "craft-providers", specifier = ">=3.8.2" },
+    { name = "craft-providers", specifier = ">=3.8.3" },
     { name = "craft-store", marker = "extra == 'store'" },
     { name = "overrides", specifier = ">=7.7.0" },
     { name = "setuptools", specifier = ">=84.1.0" },
