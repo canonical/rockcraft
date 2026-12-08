@@ -38,6 +38,18 @@ in the application's directory. To inspect the parts, services, and other config
 contributed by the extension, run ``rockcraft expand-extensions`` in the same directory as the
 ``rockcraft.yaml`` file.
 
+The collapsible block below is the complete project file that
+``rockcraft init --profile go-framework``
+generates. Rockcraft replaces ``{{name}}`` with the project name, ``{{snake_name}}`` with the
+project name in lowercase with underscores instead of hyphens, and
+``{{versioned_url}}`` with the address of this documentation.
+
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/go-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
+
 .. _reference-go-framework-project-requirements:
 
 Project requirements
