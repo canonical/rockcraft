@@ -27,6 +27,7 @@ from rockcraft.pebble import (
     Check,
     ExecCheckOptions,
     HttpCheckOptions,
+    LogTarget,
     Pebble,
     Service,
     TcpCheckOptions,
@@ -490,6 +491,177 @@ class TestPebble:
 
         assert dump["url"] == "http://www.example.com/"
         assert isinstance(dump["url"], str)
+
+
+@pytest.mark.parametrize(
+    "log_target",
+    [
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://10.0.0.1:3100/loki/api/v1/push",
+                "services": ["all", "-svc1"],
+                "labels": {"env": "production", "owner": "$OWNER"},
+            },
+            id="full-loki",
+        ),
+        pytest.param(
+            {
+                "override": "replace",
+                "type": "opentelemetry",
+                "location": "https://otel.example.com:4318",
+                "services": ["svc1", "svc2"],
+                "labels": {"env": "dev"},
+            },
+            id="full-opentelemetry",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "opentelemetry",
+                "location": "http://localhost:4318",
+                "labels": {"service.name": "foo"},
+            },
+            id="opentelemetry-service-name-label",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "syslog", "location": "tcp://10.0.0.1:514"},
+            id="minimal-syslog-tcp",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "syslog", "location": "udp://[::1]:514"},
+            id="minimal-syslog-udp",
+        ),
+    ],
+)
+def test_log_target(log_target):
+    target = LogTarget.model_validate(log_target)
+
+    assert target.marshal() == log_target
+
+
+@pytest.mark.parametrize(
+    ("bad_log_target", "error"),
+    [
+        pytest.param(
+            {},
+            r"^3 validation errors[\s\S]*override[\s\S]*type[\s\S]*location",
+            id="missing-fields",
+        ),
+        pytest.param(
+            {
+                "override": "bad value",
+                "type": "bad value",
+                "location": "http://localhost:3100",
+            },
+            r"^2 validation errors[\s\S]*"
+            r"override[\s\S]*Input should be 'merge' or 'replace'[\s\S]*"
+            r"type[\s\S]*Input should be 'loki', 'opentelemetry' or 'syslog'",
+            id="bad-values",
+        ),
+        pytest.param(
+            {
+                "override": ["merge"],
+                "type": ["loki"],
+                "location": ["http://localhost"],
+                "services": "not a list",
+                "labels": "not a dict",
+            },
+            r"^5 validation errors[\s\S]*"
+            r"Input should be 'merge' or 'replace'[\s\S]*"
+            r"Input should be 'loki', 'opentelemetry' or 'syslog'[\s\S]*"
+            r"Input should be a valid string[\s\S]*"
+            r"Input should be a valid list[\s\S]*"
+            r"Input should be a valid dictionary",
+            id="bad-types",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "services": ["svc1", "-"],
+            },
+            r"services[\s\S]*invalid service name '-'",
+            id="bad-service-name",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "services": [""],
+            },
+            r"services[\s\S]*invalid service name ''",
+            id="empty-service-name",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "labels": {"pebble_service": "foo"},
+            },
+            r"labels[\s\S]*label 'pebble_service' uses reserved prefix 'pebble_'",
+            id="reserved-label-prefix",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "labels": {"": "foo"},
+            },
+            r"labels[\s\S]*label names cannot be empty",
+            id="empty-label-name",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "tcp://localhost:3100",
+            },
+            r"invalid location 'tcp://localhost:3100' for 'loki' log target: "
+            r"must be a URL with scheme 'http' or 'https'",
+            id="loki-bad-scheme",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "opentelemetry",
+                "location": "localhost:4318",
+            },
+            r"invalid location 'localhost:4318' for 'opentelemetry' log target: "
+            r"must be a URL with scheme 'http' or 'https'",
+            id="otel-no-scheme",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "syslog",
+                "location": "http://localhost:514",
+            },
+            r"invalid location 'http://localhost:514' for 'syslog' log target: "
+            r"must be a URL with scheme 'tcp' or 'udp'",
+            id="syslog-bad-scheme",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "syslog", "location": "udp://localhost"},
+            r"invalid location 'udp://localhost' for 'syslog' log target: "
+            r"must include a port",
+            id="syslog-no-port",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "loki", "location": "http://"},
+            r"invalid location 'http://' for 'loki' log target",
+            id="no-host",
+        ),
+    ],
+)
+def test_bad_log_target(bad_log_target, error):
+    with pytest.raises(pydantic.ValidationError, match=error):
+        LogTarget.model_validate(bad_log_target)
 
 
 def test_project_unmarshal_existing_pebble_different():

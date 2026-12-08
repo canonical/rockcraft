@@ -58,6 +58,8 @@ Top-level keys
 .. kitbash-field:: rockcraft.models.Project checks
     :override-type: dict[str, str]
 
+.. kitbash-field:: rockcraft.models.Project log_targets
+
 
 .. _rockcraft-yaml-extensions:
 
