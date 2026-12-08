@@ -396,19 +396,17 @@ following:
 
 We can also clean the Multipass instance up. First, we need to leave the VM
 and return to the host. During setup, ``newgrp docker`` opened a shell nested
-inside the VM shell, so we need to run ``exit`` twice:
+inside the VM shell, so we need to run ``exit`` twice.
 
-#. Leave the nested shell by running:
+Leave the nested shell by running:
 
-   .. code-block:: bash
+.. code-block:: bash
 
-       exit
+    exit
 
-   The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
-   shell.
-
-#. Leave the VM shell by running ``exit`` again. The prompt now shows the host
-   shell, and we're back on the host.
+The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
+shell. Leave the VM shell by running ``exit`` again. The prompt now shows the
+host shell, and we're back on the host.
 
 From the host, we can proceed with deleting the instance:
 
