@@ -127,6 +127,17 @@ class Project(BaseProject):
     log_targets: dict[str, LogTarget] | None = pydantic.Field(
         default=None,
         description="Remote log receivers to which the rock's service logs are sent.",
+        examples=[
+            {
+                "my-loki": {
+                    "override": "replace",
+                    "type": "loki",
+                    "location": "http://10.0.0.1:3100/loki/api/v1/push",
+                    "services": ["all"],
+                    "labels": {"env": "production", "owner": "$OWNER"},
+                },
+            },
+        ],
     )
     """Remote log receivers to which the rock's service logs are sent.
 

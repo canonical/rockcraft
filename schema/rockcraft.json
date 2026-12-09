@@ -14990,6 +14990,22 @@
       ],
       "default": null,
       "description": "Remote log receivers to which the rock's service logs are sent.",
+      "examples": [
+        {
+          "my-loki": {
+            "labels": {
+              "env": "production",
+              "owner": "$OWNER"
+            },
+            "location": "http://10.0.0.1:3100/loki/api/v1/push",
+            "override": "replace",
+            "services": [
+              "all"
+            ],
+            "type": "loki"
+          }
+        }
+      ],
       "title": "Log-Targets"
     },
     "entrypoint-service": {
