@@ -59,6 +59,22 @@ Top-level keys
     :override-type: dict[str, str]
 
 .. kitbash-field:: rockcraft.models.Project log_targets
+    :override-type: dict[str, LogTarget]
+
+.. kitbash-field:: rockcraft.pebble.LogTarget override
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget type
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget location
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget services
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget labels
+    :prepend-name: log-targets.<log-target-name>
 
 
 .. _rockcraft-yaml-extensions:
