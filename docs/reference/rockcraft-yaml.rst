@@ -80,30 +80,6 @@ boilerplate keys from the listed extensions will be added to the project file.
       - expressjs-framework
 
 
-.. _rockcraft-yaml-log-target-keys:
-
-Log target keys
----------------
-
-.. kitbash-field:: rockcraft.models.Project log_targets
-    :override-type: dict[str, LogTarget]
-
-.. kitbash-field:: rockcraft.pebble.LogTarget override
-    :prepend-name: log-targets.<log-target-name>
-
-.. kitbash-field:: rockcraft.pebble.LogTarget type
-    :prepend-name: log-targets.<log-target-name>
-
-.. kitbash-field:: rockcraft.pebble.LogTarget location
-    :prepend-name: log-targets.<log-target-name>
-
-.. kitbash-field:: rockcraft.pebble.LogTarget services
-    :prepend-name: log-targets.<log-target-name>
-
-.. kitbash-field:: rockcraft.pebble.LogTarget labels
-    :prepend-name: log-targets.<log-target-name>
-
-
 .. _rockcraft-yaml-platform-keys:
 
 Platform keys
@@ -257,3 +233,27 @@ Part keys
 
 .. kitbash-field:: craft_parts.permissions.Permissions mode
     :prepend-name: parts.<part-name>.permissions.<permission>
+
+
+.. _rockcraft-yaml-log-target-keys:
+
+Log target keys
+---------------
+
+.. kitbash-field:: rockcraft.models.Project log_targets
+    :override-type: dict[str, LogTarget]
+
+.. kitbash-field:: rockcraft.pebble.LogTarget override
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget type
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget location
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget services
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget labels
+    :prepend-name: log-targets.<log-target-name>
