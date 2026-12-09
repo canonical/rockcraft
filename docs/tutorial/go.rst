@@ -120,11 +120,22 @@ From the ``~/go-hello-world`` directory, initialize the rock:
 The ``rockcraft.yaml`` file will automatically be created and set the name
 based on your working directory.
 
-Check out the contents of ``rockcraft.yaml``:
+The ``platforms`` key must match the architecture of your host. Check
+the architecture of your system:
 
 .. code-block:: bash
 
-    cat rockcraft.yaml
+    dpkg --print-architecture
+
+In ``rockcraft.yaml``, verify that the ``platforms`` key includes
+your host architecture and that the ``name`` is
+``go-hello-world``.
+
+Inspect the contents of ``rockcraft.yaml`` using the following command:
+
+.. code-block:: bash
+
+    less rockcraft.yaml
 
 The top of the file should look similar to the following snippet:
 
@@ -150,16 +161,6 @@ The top of the file should look similar to the following snippet:
         # arm64:
         # ppc64el:
         # s390x:
-
-Verify that the ``name`` is ``go-hello-world``.
-
-The ``platforms`` key must match the architecture of your host. Check
-the architecture of your system:
-
-.. code-block:: bash
-
-    dpkg --print-architecture
-
 
 Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
 
