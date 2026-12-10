@@ -436,7 +436,7 @@ class LogTarget(CraftBaseModel):
         if services is None:
             return services
         for service in services:
-            if not service.removeprefix("-"):
+            if not service.removeprefix("-").strip():
                 raise ValueError(f"invalid service name {service!r}")
         return services
 
@@ -446,8 +446,8 @@ class LogTarget(CraftBaseModel):
         if labels is None:
             return labels
         for name in labels:
-            if not name:
-                raise ValueError("label names cannot be empty")
+            if not name.strip():
+                raise ValueError("label names cannot be empty or whitespace")
             if name.startswith("pebble_"):
                 raise ValueError(f"label {name!r} uses reserved prefix 'pebble_'")
         return labels
@@ -455,13 +455,20 @@ class LogTarget(CraftBaseModel):
     @pydantic.model_validator(mode="after")
     def _validate_type_specifics(self) -> "LogTarget":
         schemes = _LOG_TARGET_SCHEMES[self.type]
-        parsed = urllib.parse.urlparse(self.location)
-        if parsed.scheme not in schemes or not parsed.netloc:
+        try:
+            parsed = urllib.parse.urlparse(self.location)
+            port = parsed.port
+        except ValueError as err:
+            raise ValueError(
+                f"invalid location {self.location!r} for {self.type!r} log target: "
+                f"{err}"
+            ) from err
+        if parsed.scheme not in schemes or not parsed.hostname:
             raise ValueError(
                 f"invalid location {self.location!r} for {self.type!r} log target: "
                 f"must be a URL with scheme {' or '.join(repr(s) for s in schemes)}"
             )
-        if self.type == "syslog" and parsed.port is None:
+        if self.type == "syslog" and port is None:
             raise ValueError(
                 f"invalid location {self.location!r} for 'syslog' log target: "
                 "must include a port"

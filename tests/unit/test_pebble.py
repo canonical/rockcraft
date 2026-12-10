@@ -613,8 +613,56 @@ def test_log_target(log_target):
                 "location": "http://localhost:3100",
                 "labels": {"": "foo"},
             },
-            r"labels[\s\S]*label names cannot be empty",
+            r"labels[\s\S]*label names cannot be empty or whitespace",
             id="empty-label-name",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "labels": {"  ": "foo"},
+            },
+            r"labels[\s\S]*label names cannot be empty or whitespace",
+            id="whitespace-label-name",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "services": ["- "],
+            },
+            r"services[\s\S]*invalid service name '- '",
+            id="whitespace-service-name",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "loki", "location": "http://[::1"},
+            r"invalid location 'http://\[::1' for 'loki' log target: "
+            r"Invalid IPv6 URL",
+            id="unparseable-url",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "loki", "location": "http://x:abc"},
+            r"invalid location 'http://x:abc' for 'loki' log target: "
+            r"Port could not be cast",
+            id="non-numeric-port",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "opentelemetry",
+                "location": "http://x:99999",
+            },
+            r"invalid location 'http://x:99999' for 'opentelemetry' log target: "
+            r"Port out of range",
+            id="port-out-of-range",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "loki", "location": "http://:3100"},
+            r"invalid location 'http://:3100' for 'loki' log target: "
+            r"must be a URL with scheme",
+            id="port-no-host",
         ),
         pytest.param(
             {
