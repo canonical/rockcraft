@@ -29,7 +29,7 @@ from craft_platforms import DebianArchitecture
 from craft_providers.bases import ubuntu
 from rockcraft.models import Project
 from rockcraft.models.project import Platform
-from rockcraft.pebble import Service
+from rockcraft.pebble import LogTarget, Service
 from rockcraft.services.project import APT_UPGRADE_PART, RockcraftProjectService
 
 _ARCH_MAPPING = {"x86": "amd64", "x64": "amd64"}
@@ -423,6 +423,87 @@ def test_project_entrypoint_command_valid(
 def test_project_entrypoint_command_absent(yaml_loaded_data):
     project = Project.unmarshal(yaml_loaded_data)
     assert project.entrypoint_command is None
+
+
+def test_project_log_targets_absent(yaml_loaded_data):
+    project = Project.unmarshal(yaml_loaded_data)
+    assert project.log_targets is None
+    assert "log-targets" not in project.marshal()
+
+
+def test_project_log_targets(yaml_loaded_data):
+    log_targets = {
+        "loki-target": {
+            "override": "merge",
+            "type": "loki",
+            "location": "http://10.0.0.1:3100/loki/api/v1/push",
+            "services": ["all", "-no-args-command-service"],
+            "labels": {"env": "production"},
+        },
+        "otel-target": {
+            "override": "replace",
+            "type": "opentelemetry",
+            "location": "http://10.0.0.1:4318",
+            "services": ["test-service"],
+        },
+        "syslog-target": {
+            "override": "merge",
+            "type": "syslog",
+            "location": "udp://10.0.0.1:514",
+        },
+    }
+    yaml_loaded_data["log-targets"] = log_targets
+
+    project = load_project_yaml(yaml_loaded_data)
+
+    assert project.log_targets == {
+        name: LogTarget.model_validate(target) for name, target in log_targets.items()
+    }
+    assert project.marshal()["log-targets"] == log_targets
+
+
+@pytest.mark.parametrize(
+    ("log_target", "expected_msg"),
+    [
+        pytest.param(
+            {"override": "merge", "type": "loki"},
+            "- field 'location' required in 'log-targets.my-target' configuration",
+            id="missing-location",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "bad", "location": "http://localhost"},
+            "- input should be 'loki', 'opentelemetry' or 'syslog' "
+            "(in field 'log-targets.my-target.type', input: 'bad')",
+            id="bad-type",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "syslog", "location": "http://localhost:514"},
+            "- invalid location 'http://localhost:514' for 'syslog' log target: "
+            "must be a URL with scheme 'tcp' or 'udp' "
+            "(in field 'log-targets.my-target'",
+            id="bad-location",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "labels": {"pebble_service": "foo"},
+            },
+            "- label 'pebble_service' uses reserved prefix 'pebble_' "
+            "(in field 'log-targets.my-target.labels'",
+            id="reserved-label",
+        ),
+    ],
+)
+def test_project_log_targets_invalid(yaml_loaded_data, log_target, expected_msg):
+    yaml_loaded_data["log-targets"] = {"my-target": log_target}
+
+    with pytest.raises(CraftValidationError) as err:
+        load_project_yaml(yaml_loaded_data)
+
+    assert str(err.value).startswith("Bad rockcraft.yaml content:\n")
+    assert expected_msg in str(err.value)
 
 
 def test_project_build_base(yaml_loaded_data):

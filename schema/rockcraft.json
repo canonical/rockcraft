@@ -349,6 +349,104 @@
       "title": "HttpCheckOptions",
       "type": "object"
     },
+    "LogTarget": {
+      "additionalProperties": false,
+      "description": "Lightweight schema validation for a Pebble log target.\n\nBased on\nhttps://canonical-pebble.readthedocs-hosted.com/en/latest/reference/layer-specification/",
+      "properties": {
+        "override": {
+          "description": "Whether to replace pre-existing log target definitions or merge them.",
+          "enum": [
+            "merge",
+            "replace"
+          ],
+          "title": "Override",
+          "type": "string"
+        },
+        "type": {
+          "description": "The type of log target, which determines the format of the logs.",
+          "enum": [
+            "loki",
+            "opentelemetry",
+            "syslog"
+          ],
+          "examples": [
+            "loki",
+            "opentelemetry",
+            "syslog"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "location": {
+          "description": "The URL of the remote log target.",
+          "examples": [
+            "http://10.0.0.1:3100/loki/api/v1/push",
+            "http://10.0.0.1:4318",
+            "tcp://10.0.0.1:514"
+          ],
+          "title": "Location",
+          "type": "string"
+        },
+        "services": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The services whose logs will be sent to this target.",
+          "examples": [
+            [
+              "all"
+            ],
+            [
+              "svc1",
+              "svc2"
+            ],
+            [
+              "all",
+              "-svc1"
+            ]
+          ],
+          "title": "Services"
+        },
+        "labels": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Labels to set on the outgoing logs.",
+          "examples": [
+            {
+              "env": "production",
+              "owner": "$OWNER"
+            }
+          ],
+          "title": "Labels"
+        }
+      },
+      "required": [
+        "override",
+        "type",
+        "location"
+      ],
+      "title": "LogTarget",
+      "type": "object"
+    },
     "Platform": {
       "additionalProperties": false,
       "description": "A single platform entry in the platforms dictionary.\n\nThis model defines how a single value under the ``platforms`` key works for a project.",
@@ -14877,6 +14975,38 @@
       "default": null,
       "description": "Health checks for this rock.",
       "title": "Checks"
+    },
+    "log-targets": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/LogTarget"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Remote log receivers to which the rock's service logs are sent.",
+      "examples": [
+        {
+          "my-loki": {
+            "labels": {
+              "env": "production",
+              "owner": "$OWNER"
+            },
+            "location": "http://10.0.0.1:3100/loki/api/v1/push",
+            "override": "replace",
+            "services": [
+              "all"
+            ],
+            "type": "loki"
+          }
+        }
+      ],
+      "title": "Log-Targets"
     },
     "entrypoint-service": {
       "anyOf": [
