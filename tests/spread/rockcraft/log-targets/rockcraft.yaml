@@ -1,0 +1,28 @@
+name: log-targets-test
+version: latest
+base: ubuntu@26.04
+summary: A rock with a Pebble log target
+description: A rock whose service logs are forwarded to a Loki log target
+license: Apache-2.0
+
+services:
+  greeter:
+    override: replace
+    command: /bin/sh -c 'while true; do echo "Hello from the log-targets test"; sleep 1; done'
+    startup: enabled
+
+log-targets:
+  test-loki:
+    override: replace
+    type: loki
+    location: http://localhost:3100/loki/api/v1/push
+    services: [all]
+    labels:
+      source: rockcraft-spread
+
+platforms:
+  amd64:
+
+parts:
+  part1:
+    plugin: nil

@@ -35,7 +35,7 @@ from craft_cli import emit
 from rockcraft import errors, layers
 from rockcraft.architectures import SUPPORTED_ARCHS
 from rockcraft.constants import ROCK_CONTROL_DIR
-from rockcraft.pebble import Pebble
+from rockcraft.pebble import Pebble, PebbleData
 from rockcraft.utils import get_snap_command_path
 
 logger = logging.getLogger(__name__)
@@ -473,18 +473,16 @@ class Image:
 
     def set_pebble_layer(
         self,
-        services: dict[str, Any],
-        checks: dict[str, Any],
+        pebble_data: PebbleData,
         name: str,
         tag: str,
         summary: str,
         description: str,
         base_layer_dir: Path,
     ) -> None:
-        """Write the provided services and checks into a Pebble layer in the filesystem.
+        """Write the provided Pebble data into a Pebble layer in the filesystem.
 
-        :param services: The Pebble services
-        :param checks: The Pebble checks
+        :param pebble_data: The Pebble services, checks and log targets
         :param name: The name of the rock
         :param tag: The rock's image tag
         :param summary: The summary for the Pebble layer
@@ -497,6 +495,10 @@ class Image:
             "description": description,
         }
 
+        services = pebble_data.services
+        checks = pebble_data.checks
+        log_targets = pebble_data.log_targets
+
         if services:
             emit.progress(
                 f"Configuring Pebble services {', '.join(list(services.keys()))}"
@@ -506,6 +508,12 @@ class Image:
         if checks:
             emit.progress(f"Configuring Pebble checks {', '.join(list(checks.keys()))}")
             pebble_layer_content["checks"] = checks
+
+        if log_targets:
+            emit.progress(
+                f"Configuring Pebble log targets {', '.join(list(log_targets.keys()))}"
+            )
+            pebble_layer_content["log-targets"] = log_targets
 
         pebble = Pebble()
         with tempfile.TemporaryDirectory() as tmpfs:
