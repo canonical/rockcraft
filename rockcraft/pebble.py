@@ -17,6 +17,7 @@
 """Pebble metadata and configuration helpers."""
 
 import enum
+import urllib.parse
 from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
@@ -353,6 +354,126 @@ class Service(CraftBaseModel):
         description="How long to wait after a SIGTERM and exit pebble uses SIGKILL.",
         examples=["10s", "1m"],
     )
+
+
+LogTargetType = Literal["loki", "opentelemetry", "syslog"]
+"""The protocol used to forward logs to a log target."""
+
+_LOG_TARGET_SCHEMES: dict[str, tuple[str, ...]] = {
+    "loki": ("http", "https"),
+    "opentelemetry": ("http", "https"),
+    "syslog": ("tcp", "udp"),
+}
+
+
+class LogTarget(CraftBaseModel):
+    """Lightweight schema validation for a Pebble log target.
+
+    Based on
+    https://canonical-pebble.readthedocs-hosted.com/en/latest/reference/layer-specification/
+    """
+
+    override: Literal["merge", "replace"] = pydantic.Field(
+        description="Whether to replace pre-existing log target definitions or merge them.",
+    )
+    """How this log target definition is combined with another same-named log target.
+
+    The value ``merge`` will ensure that values in this layer specification are merged
+    over existing definitions, whereas ``replace`` will entirely override an existing
+    log target spec in the plan with the same name.
+    """
+    type: LogTargetType = pydantic.Field(
+        description="The type of log target, which determines the format of the logs.",
+        examples=["loki", "opentelemetry", "syslog"],
+    )
+    """The type of log target, which determines the format in which logs are sent.
+
+    - ``loki``: use the Grafana Loki protocol.
+    - ``opentelemetry``: use the OpenTelemetry protocol (OTLP).
+    - ``syslog``: use the syslog protocol.
+    """
+    location: str = pydantic.Field(
+        description="The URL of the remote log target.",
+        examples=[
+            "http://10.0.0.1:3100/loki/api/v1/push",
+            "http://10.0.0.1:4318",
+            "tcp://10.0.0.1:514",
+        ],
+    )
+    """The URL of the remote log target.
+
+    For ``loki``, this must be the fully-qualified URL of the push API, including the
+    API endpoint. For ``opentelemetry``, this must include the TCP port (normally 4318)
+    without the API endpoint. For ``syslog``, this must use the ``tcp://`` or
+    ``udp://`` scheme.
+    """
+    services: list[str] | None = pydantic.Field(
+        default=None,
+        description="The services whose logs will be sent to this target.",
+        examples=[["all"], ["svc1", "svc2"], ["all", "-svc1"]],
+    )
+    """The services whose logs will be sent to this target.
+
+    Use the special keyword ``all`` to match all services in the plan. Prefix a
+    service name with a minus (for example ``-svc1``) to remove a previously added
+    service. ``-all`` will remove all services.
+    """
+    labels: dict[str, str] | None = pydantic.Field(
+        default=None,
+        description="Labels to set on the outgoing logs.",
+        examples=[{"env": "production", "owner": "$OWNER"}],
+    )
+    """Labels to set on the outgoing logs.
+
+    Label values may contain environment variables such as ``$ENV_VAR``, which are
+    substituted using the environment of the corresponding service. Label names
+    starting with ``pebble_`` are reserved.
+    """
+
+    @pydantic.field_validator("services")
+    @classmethod
+    def _validate_services(cls, services: list[str] | None) -> list[str] | None:
+        if services is None:
+            return services
+        for service in services:
+            if not service.removeprefix("-").strip():
+                raise ValueError(f"invalid service name {service!r}")
+        return services
+
+    @pydantic.field_validator("labels")
+    @classmethod
+    def _validate_labels(cls, labels: dict[str, str] | None) -> dict[str, str] | None:
+        if labels is None:
+            return labels
+        for name in labels:
+            if not name.strip():
+                raise ValueError("label names cannot be empty or whitespace")
+            if name.startswith("pebble_"):
+                raise ValueError(f"label {name!r} uses reserved prefix 'pebble_'")
+        return labels
+
+    @pydantic.model_validator(mode="after")
+    def _validate_type_specifics(self) -> "LogTarget":
+        schemes = _LOG_TARGET_SCHEMES[self.type]
+        try:
+            parsed = urllib.parse.urlparse(self.location)
+            port = parsed.port
+        except ValueError as err:
+            raise ValueError(
+                f"invalid location {self.location!r} for {self.type!r} log target: "
+                f"{err}"
+            ) from err
+        if parsed.scheme not in schemes or not parsed.hostname:
+            raise ValueError(
+                f"invalid location {self.location!r} for {self.type!r} log target: "
+                f"must be a URL with scheme {' or '.join(repr(s) for s in schemes)}"
+            )
+        if self.type == "syslog" and port is None:
+            raise ValueError(
+                f"invalid location {self.location!r} for 'syslog' log target: "
+                "must include a port"
+            )
+        return self
 
 
 class Pebble:

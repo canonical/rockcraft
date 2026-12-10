@@ -38,7 +38,7 @@ from pydantic_core import core_schema
 
 from rockcraft.architectures import SUPPORTED_ARCHS
 from rockcraft.parts import part_has_overlay
-from rockcraft.pebble import Check, Service
+from rockcraft.pebble import Check, LogTarget, Service
 from rockcraft.usernames import SUPPORTED_GLOBAL_USERNAMES
 from rockcraft.utils import parse_command
 
@@ -124,6 +124,31 @@ class Project(BaseProject):
         default=None,
         description="Health checks for this rock.",
     )
+    log_targets: dict[str, LogTarget] | None = pydantic.Field(
+        default=None,
+        description="Remote log receivers to which the rock's service logs are sent.",
+        examples=[
+            {
+                "my-loki": {
+                    "override": "replace",
+                    "type": "loki",
+                    "location": "http://10.0.0.1:3100/loki/api/v1/push",
+                    "services": ["all"],
+                    "labels": {"env": "production", "owner": "$OWNER"},
+                },
+            },
+        ],
+    )
+    """Remote log receivers to which the rock's service logs are sent.
+
+    This map of log targets is added to the Pebble configuration layer conforming to
+    the :external+pebble:ref:`layer specification <layer-specification>`.
+
+    .. note::
+
+        The services listed in each log target's ``services`` key aren't currently
+        validated against the services defined in the project.
+    """
     entrypoint_service: str | None = pydantic.Field(
         default=None,
         description=(
