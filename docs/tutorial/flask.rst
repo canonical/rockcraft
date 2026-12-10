@@ -169,8 +169,7 @@ the project's working directory (an `OCI <OCI_image_spec_>`_ archive) with the
     :end-before: [docs:ls-rock-end]
     :dedent: 2
 
-The created rock is about 65MB in size. We will reduce its size later in this
-tutorial.
+The created rock is about 65MB in size.
 
 .. note::
     If we changed the ``name`` or ``version`` in the project file or are not
