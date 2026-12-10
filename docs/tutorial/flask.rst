@@ -96,11 +96,22 @@ From the ``~/flask-hello-world`` directory, initialize the rock:
 The project file will automatically be created in the project's working
 directory as ``rockcraft.yaml``.
 
-Check out the contents of ``rockcraft.yaml``:
+The ``platforms`` key must match the architecture of your host. Check
+the architecture of your system:
 
 .. code-block:: bash
 
-    cat rockcraft.yaml
+    dpkg --print-architecture
+
+In ``rockcraft.yaml``, verify that the ``platforms`` key includes
+your host architecture and that the ``name`` is
+``flask-hello-world``.
+
+Inspect the contents of ``rockcraft.yaml`` using the following command:
+
+.. code-block:: bash
+
+    less rockcraft.yaml
 
 The top of the file should look similar to the following snippet:
 
@@ -126,17 +137,6 @@ The top of the file should look similar to the following snippet:
         # arm64:
         # ppc64el:
         # s390x:
-
-
-Verify that the ``name`` is ``flask-hello-world``.
-
-The ``platforms`` key must match the architecture of your host. Check
-the architecture of your system:
-
-.. code-block:: bash
-
-    dpkg --print-architecture
-
 
 Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
 
@@ -459,4 +459,3 @@ your changes are not taking effect (e.g. the ``/time``
 :ref:`endpoint <update-flask-application>` is returning a
 404), try running ``rockcraft clean`` and pack the rock again with
 ``rockcraft pack``.
-
