@@ -1,8 +1,11 @@
 name: Spread test report
 
+# zizmor: ignore[dangerous-triggers] Fork PRs cannot create check runs, so
+# reporting must also be triggered with workflow_run.
+# spread.yaml publishes the reports for its own jobs inline, so its check
+# runs are grouped under "Spread tests for source". This workflow publishes
+# only what spread.yaml couldn't (fork PRs) plus the other spread workflows.
 on:
-  # zizmor: ignore[dangerous-triggers] Fork PRs cannot create check runs, so
-  # reporting must be triggered with workflow_run.
   workflow_run:
     workflows:
       - "Spread tests for source"

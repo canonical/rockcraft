@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "0 0 */2 * *"
 
+permissions:
+  contents: read
+  actions: read
+  checks: write
+
 jobs:
   snap-build:
     runs-on: ubuntu-26.04
@@ -95,3 +100,30 @@ jobs:
           for r in .spread-reuse.*.yaml; do
             spread -discard -reuse-pid="$(echo "$r" | grep -o -E '[0-9]+')"
           done
+
+  # Report the test results from this workflow's own jobs. Publishing from
+  # inside this workflow (rather than only via the workflow_run-triggered
+  # spread-report.yaml) makes the check runs land in this workflow's check
+  # suite. Check runs created through the Checks API are attached by GitHub
+  # to an arbitrary check suite for the commit, so reports published by
+  # spread-report.yaml otherwise get grouped under an unrelated workflow,
+  # such as the Pull Request Labeler.
+  # PRs from forks can't create check runs; for those, spread-report.yaml
+  # still publishes the reports in its own check suite.
+  source-report:
+    runs-on: ubuntu-latest
+    needs: [source-spread-tests]
+    # Skip for fork PRs: their read-only token can't create check runs, so
+    # spread-report.yaml publishes those results instead.
+    if: ${{ !cancelled() && needs.source-spread-tests.result != 'skipped' && github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Publish test results
+        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        with:
+          artifact: /test-results-(.*)/
+          name: "Spread tests ($1)"
+          path: junit*.xml
+          reporter: java-junit
+          use-actions-summary: false
+          max-annotations: 50
+          fail-on-empty: false
