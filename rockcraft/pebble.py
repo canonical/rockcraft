@@ -16,6 +16,7 @@
 
 """Pebble metadata and configuration helpers."""
 
+import dataclasses
 import enum
 import urllib.parse
 from collections.abc import Mapping
@@ -474,6 +475,18 @@ class LogTarget(CraftBaseModel):
                 "must include a port"
             )
         return self
+
+
+@dataclasses.dataclass(frozen=True)
+class PebbleData:
+    """The marshalled Pebble entries to write into a rock's Pebble layer."""
+
+    services: dict[str, Any] = dataclasses.field(default_factory=dict)
+    checks: dict[str, Any] = dataclasses.field(default_factory=dict)
+    log_targets: dict[str, Any] = dataclasses.field(default_factory=dict)
+
+    def __bool__(self) -> bool:
+        return bool(self.services or self.checks or self.log_targets)
 
 
 class Pebble:

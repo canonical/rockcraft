@@ -27,7 +27,7 @@ from craft_cli import emit
 
 from rockcraft import oci
 from rockcraft.models import Project
-from rockcraft.pebble import Pebble
+from rockcraft.pebble import Pebble, PebbleData
 from rockcraft.services.image import RockcraftImageService
 from rockcraft.usernames import SUPPORTED_GLOBAL_USERNAMES
 from rockcraft.utils import parse_command
@@ -196,13 +196,15 @@ def _create_rock(
     new_image.set_default_path(project.base)
 
     dumped = project.marshal()
-    services = cast(dict[str, typing.Any], dumped.get("services", {}))
-    checks = cast(dict[str, typing.Any], dumped.get("checks", {}))
+    pebble_data = PebbleData(
+        services=cast(dict[str, typing.Any], dumped.get("services", {})),
+        checks=cast(dict[str, typing.Any], dumped.get("checks", {})),
+        log_targets=cast(dict[str, typing.Any], dumped.get("log-targets", {})),
+    )
 
-    if services or checks:
+    if pebble_data:
         new_image.set_pebble_layer(
-            services=services,
-            checks=checks,
+            pebble_data=pebble_data,
             name=project.name,
             tag=version,
             summary=project.summary,
