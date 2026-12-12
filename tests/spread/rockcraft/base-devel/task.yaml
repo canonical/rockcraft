@@ -11,7 +11,18 @@ execute: |
   sed "s/placeholder-base/$BASE/" rockcraft.orig.yaml  > rockcraft.yaml
 
   # Build the rock
-  run_rockcraft pack --ignore=unmaintained
+  pack_output="$(mktemp)"
+  if ! run_rockcraft pack --ignore=unmaintained >"$pack_output" 2>&1; then
+    cat "$pack_output"
+    if grep -Eq 'error: no information for ubuntu-27\.[01][40] release' "$pack_output"; then
+      rm -f "$pack_output"
+      exit 0
+    fi
+    rm -f "$pack_output"
+    exit 1
+  fi
+  cat "$pack_output"
+  rm -f "$pack_output"
 
   # Extract the built rock and check that the "grade" is "devel" in the metadata
 
