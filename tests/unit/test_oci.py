@@ -26,7 +26,7 @@ from unittest.mock import ANY, MagicMock, call, mock_open, patch
 import pytest
 from rockcraft import errors, oci
 from rockcraft.architectures import SUPPORTED_ARCHS
-from rockcraft.pebble import Pebble
+from rockcraft.pebble import Pebble, PebbleData
 
 import tests
 
@@ -38,6 +38,23 @@ MOCK_NEW_USER = {
     "shadow": str(
         f"foo:!:{(dt.datetime.now() - dt.datetime(1970, 1, 1)).days}::::::\n"
     ),
+}
+
+_MOCK_SERVICES = {
+    "mockServiceOne": {"override": "replace", "command": "foo"},
+    "mockServiceTwo": {"override": "merge", "command": "bar"},
+}
+_MOCK_CHECKS = {
+    "mockCheckOne": {"http": {"url": "example.com"}, "override": "replace"},
+    "mockCheckTwo": {"tcp": {"port": 1}, "override": "merge"},
+}
+_MOCK_LOG_TARGETS = {
+    "mockTarget": {
+        "override": "replace",
+        "type": "loki",
+        "location": "http://example.com/loki",
+        "services": ["all"],
+    },
 }
 
 
@@ -912,47 +929,23 @@ class TestImage:
         ]
 
     @pytest.mark.parametrize(
-        ("mock_services", "mock_checks"),
+        ("mock_services", "mock_checks", "mock_log_targets"),
         [
-            # Both services and checks are given
-            (
-                {
-                    "mockServiceOne": {"override": "replace", "command": "foo"},
-                    "mockServiceTwo": {"override": "merge", "command": "bar"},
-                },
-                {
-                    "mockCheckOne": {
-                        "http": {"url": "example.com"},
-                        "override": "replace",
-                    },
-                    "mockCheckTwo": {"tcp": {"port": 1}, "override": "merge"},
-                },
-            ),
+            # Services, checks and log targets are given
+            (_MOCK_SERVICES, _MOCK_CHECKS, _MOCK_LOG_TARGETS),
             # Only services are given
-            (
-                {
-                    "mockServiceOne": {"override": "replace", "command": "foo"},
-                    "mockServiceTwo": {"override": "merge", "command": "bar"},
-                },
-                {},
-            ),
+            (_MOCK_SERVICES, {}, {}),
             # Only checks are given
-            (
-                {},
-                {
-                    "mockCheckOne": {
-                        "http": {"url": "example.com"},
-                        "override": "replace",
-                    },
-                    "mockCheckTwo": {"tcp": {"port": 1}, "override": "merge"},
-                },
-            ),
+            ({}, _MOCK_CHECKS, {}),
+            # Only log targets are given
+            ({}, {}, _MOCK_LOG_TARGETS),
         ],
     )
     def test_set_pebble_layer(
         self,
         mock_services,
         mock_checks,
+        mock_log_targets,
         mock_add_layer,
         mock_tmpdir,
         tmp_path,
@@ -972,6 +965,8 @@ class TestImage:
             expected_layer["services"] = mock_services
         if mock_checks:
             expected_layer["checks"] = mock_checks
+        if mock_log_targets:
+            expected_layer["log-targets"] = mock_log_targets
 
         mock_name = "rock"
         mock_tag = "tag"
@@ -985,8 +980,11 @@ class TestImage:
         mock_tmpdir.return_value.__enter__.return_value = str(fake_tmpfs)
 
         image.set_pebble_layer(
-            mock_services,
-            mock_checks,
+            PebbleData(
+                services=mock_services,
+                checks=mock_checks,
+                log_targets=mock_log_targets,
+            ),
             mock_name,
             mock_tag,
             mock_summary,
