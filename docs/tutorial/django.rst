@@ -200,8 +200,7 @@ the ``.rock`` extension:
     :end-before: [docs:ls-rock-end]
     :dedent: 2
 
-The created rock is about 75MB in size. We will reduce its size later in this
-tutorial.
+The created rock is about 75MB in size.
 
 .. note::
     If we changed the ``name`` or ``version`` in the project file or are not
