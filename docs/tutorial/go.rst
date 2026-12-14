@@ -1,3 +1,6 @@
+.. meta::
+    :description: Learn the process of making a Go app into a rock. In this tutorial, we use the go-framework extension to bootstrap and test the contents of the rock.
+
 .. _tutorial-build-a-rock-for-a-go-app:
 
 Build a rock for a Go app
@@ -20,7 +23,7 @@ rocks for Go apps.
 Setup
 =====
 
-.. include:: /reuse/tutorial/setup_edge.rst
+.. include:: /reuse/tutorial/setup_stable.rst
 
 In order to test the Go app locally, before packing it into a rock,
 install Go.
@@ -117,11 +120,22 @@ From the ``~/go-hello-world`` directory, initialize the rock:
 The ``rockcraft.yaml`` file will automatically be created and set the name
 based on your working directory.
 
-Check out the contents of ``rockcraft.yaml``:
+The ``platforms`` key must match the architecture of your host. Check
+the architecture of your system:
 
 .. code-block:: bash
 
-    cat rockcraft.yaml
+    dpkg --print-architecture
+
+In ``rockcraft.yaml``, verify that the ``platforms`` key includes
+your host architecture and that the ``name`` is
+``go-hello-world``.
+
+Inspect the contents of ``rockcraft.yaml`` using the following command:
+
+.. code-block:: bash
+
+    less rockcraft.yaml
 
 The top of the file should look similar to the following snippet:
 
@@ -129,8 +143,8 @@ The top of the file should look similar to the following snippet:
     :caption: ~/go-hello-world/rockcraft.yaml
 
     name: go-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
-    # for more information about bases and using 'bare' bases for chiselled rocks
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
+    # for more information about bases and using 'bare' bases for chiseled rocks
     base: bare # as an alternative, an ubuntu base can be used
     build-base: ubuntu@24.04 # build-base is required when the base is bare
     version: '0.1' # just for humans. Semantic versioning is recommended
@@ -148,16 +162,6 @@ The top of the file should look similar to the following snippet:
         # ppc64el:
         # s390x:
 
-Verfiy that the ``name`` is ``go-hello-world``.
-
-The ``platforms`` key must match the architecture of your host. Check
-the architecture of your system:
-
-.. code-block:: bash
-
-    dpkg --print-architecture
-
-
 Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
 
 .. note::
@@ -169,15 +173,6 @@ Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
     generated ``.rock`` file.
 
 
-As the ``go-framework`` extension is still experimental, export the
-environment variable ``ROCKCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS``:
-
-.. literalinclude:: code/go/task.yaml
-    :language: bash
-    :start-after: [docs:experimental]
-    :end-before: [docs:experimental-end]
-    :dedent: 2
-
 Pack the rock:
 
 .. literalinclude:: code/go/task.yaml
@@ -185,34 +180,6 @@ Pack the rock:
     :start-after: [docs:pack]
     :end-before: [docs:pack-end]
     :dedent: 2
-
-.. warning::
-   There is a `known connectivity issue with LXD and Docker
-   <lxd-docker-connectivity-issue_>`_. If we see a
-   networking issue such as "*A network related operation failed in a context
-   of no network access*" or ``Client.Timeout``, we need to allow egress network
-   traffic to flow from the managed LXD bridge.
-
-   First, run ``lxc network list`` to show the available networks. The
-   bridge will have ``TYPE: bridge`` and ``MANAGED: YES``. Save the name to an
-   environment variable:
-
-   .. code-block::
-
-       NETWORK_BRIDGE=<name of managed LXD bridge>
-
-   Then, update the network traffic flow using:
-
-   .. code-block::
-
-       sudo iptables  -I DOCKER-USER -i $NETWORK_BRIDGE -j ACCEPT
-       sudo ip6tables -I DOCKER-USER -i $NETWORK_BRIDGE -j ACCEPT
-       sudo iptables  -I DOCKER-USER -o $NETWORK_BRIDGE -m conntrack \
-         --ctstate RELATED,ESTABLISHED -j ACCEPT
-       sudo ip6tables -I DOCKER-USER -o $NETWORK_BRIDGE -m conntrack \
-         --ctstate RELATED,ESTABLISHED -j ACCEPT
-
-Depending on the network, this step can take a couple of minutes to finish.
 
 Once Rockcraft has finished packing the Go rock, we'll find a new file in
 the working directory (an `OCI <OCI_image_spec_>`_ image) with the ``.rock``
@@ -260,6 +227,11 @@ The output should list the Go container image, along with its tag, ID and
 size:
 
 .. terminal::
+    :user: ubuntu
+    :host: rock-dev
+    :dir: ~/go-hello-world
+
+    docker images go-hello-world:0.1
 
     REPOSITORY       TAG       IMAGE ID       CREATED         SIZE
     go-hello-world   0.1       f3abf7ebc169   5 minutes ago   15.7MB
@@ -302,6 +274,11 @@ Go service running inside the container.
 We should expect to see something similar to this:
 
 .. terminal::
+    :user: ubuntu
+    :host: rock-dev
+    :dir: ~/go-hello-world
+
+    docker exec go-hello-world pebble logs go
 
     2024-10-04T08:51:35.826Z [go] 2024/10/04 08:51:35 starting hello world application
     2024-10-04T08:51:39.974Z [go] 2024/10/04 08:51:39 new hello world request
@@ -328,7 +305,7 @@ Update the Go app
 =================
 
 As a final step, let's update our app. For example,
-we want to add a new ``/time`` endpoint which returns the current time.
+we want to add a new ``/time`` endpoint which returns the current time in UTC.
 
 Start by opening the ``main.go`` file in a text editor and update the code to
 look like the following:
@@ -346,8 +323,8 @@ The top of the ``rockcraft.yaml`` file should look similar to the following:
     :emphasize-lines: 6
 
     name: go-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
-    # for more information about bases and using 'bare' bases for chiselled rocks
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
+    # for more information about bases and using 'bare' bases for chiseled rocks
     base: bare # as an alternative, an ubuntu base can be used
     build-base: ubuntu@24.04 # build-base is required when the base is bare
     version: '0.2'
@@ -392,7 +369,7 @@ Finally, use ``curl`` to send a request to the ``/time`` endpoint:
     :end-before: [docs:curl-time-end]
     :dedent: 2
 
-The updated app will respond with the current date and time.
+The updated app will respond with the current date and time in UTC.
 
 .. note::
 
@@ -426,14 +403,21 @@ following:
     :end-before: [docs:cleanup-end]
     :dedent: 2
 
-We can also clean the Multipass instance up.
-Start by exiting it:
+We can also clean the Multipass instance up. First, we need to leave the VM
+and return to the host. During setup, ``newgrp docker`` opened a shell nested
+inside the VM shell, so we need to run ``exit`` twice.
+
+Leave the nested shell by running:
 
 .. code-block:: bash
 
     exit
 
-And then we can proceed with its deletion:
+The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
+shell. Leave the VM shell by running ``exit`` again. The prompt now shows the
+host shell, and we're back on the host.
+
+From the host, we can proceed with deleting the instance:
 
 .. code-block:: bash
 
@@ -484,6 +468,3 @@ Troubleshooting
 Upon changing the Go app and re-packing the rock, if
 the changes are not taking effect, try running ``rockcraft clean`` and pack
 the rock again with ``rockcraft pack``.
-
-.. _`lxd-docker-connectivity-issue`: https://documentation.ubuntu.com/lxd/en/latest/howto/network_bridge_firewalld/#prevent-connectivity-issues-with-lxd-and-docker
-.. _`install-multipass`: https://multipass.run/docs/install-multipass

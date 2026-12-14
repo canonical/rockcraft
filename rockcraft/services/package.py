@@ -16,58 +16,76 @@
 
 """Rockcraft Package service."""
 
-import datetime
+import datetime as dt
 import pathlib
 import typing
-from typing import cast
+from collections.abc import Mapping
+from typing import cast, override
 
 from craft_application import PackageService, errors, models
 from craft_cli import emit
-from overrides import override  # type: ignore[reportUnknownVariableType]
 
 from rockcraft import oci
 from rockcraft.models import Project
-from rockcraft.pebble import Pebble
+from rockcraft.pebble import Pebble, PebbleData
+from rockcraft.services.image import RockcraftImageService
 from rockcraft.usernames import SUPPORTED_GLOBAL_USERNAMES
 from rockcraft.utils import parse_command
+
+if typing.TYPE_CHECKING:
+    from craft_application.services import state
 
 
 class RockcraftPackageService(PackageService):
     """Package service subclass for Rockcraft."""
 
     @override
-    def pack(self, prime_dir: pathlib.Path, dest: pathlib.Path) -> list[pathlib.Path]:
-        """Create one or more packages as appropriate.
+    def get_artifacts(self) -> dict[str | None, pathlib.Path]:
+        """Get the output artifacts for this application.
 
-        :param dest: Directory into which to write the package(s).
-        :returns: A list of paths to created packages.
+        Returns a single default artifact path based on the project name,
+        version, and platform.
         """
-        # This inner import is necessary to resolve a cyclic import
-        # pylint: disable=import-outside-toplevel
-        from rockcraft.services import RockcraftImageService
+        project = cast(Project, self._services.get("project").get())
+        build_plan = self._services.get("build_plan").plan()
+
+        if len(build_plan) != 1:
+            raise errors.MultipleBuildsError
+
+        platform = build_plan[0].platform
+        archive_name = f"{project.name}_{project.version}_{platform}.rock"
+        return {None: self.output_dir / archive_name}
+
+    @override
+    def _pack(self, *, name: str | None = None, path: pathlib.Path) -> None:
+        """Pack a specific artifact for the rock.
+
+        :param name: The artifact name (always None for single-artifact).
+        :param path: The output path for the .rock artifact.
+        """
+        if name is not None:
+            raise ValueError(
+                f"Rockcraft only supports a single unnamed artifact, got name={name!r}"
+            )
 
         image_service = cast(RockcraftImageService, self._services.get("image"))
         image_info = image_service.obtain_image()
 
+        lifecycle = self._services.get("lifecycle")
+        prime_dir = lifecycle.prime_dir
+
         build_plan = self._services.get("build_plan").plan()
-
-        if len(build_plan) > 1:
-            raise errors.MultipleBuildsError
-
-        platform = build_plan[0].platform
         build_for = build_plan[0].build_for
 
-        archive_name = _pack(
+        _create_rock(
+            path=path,
             prime_dir=prime_dir,
             project=cast(Project, self._services.get("project").get()),
             project_base_image=image_info.base_image,
             base_digest=image_info.base_digest,
-            rock_suffix=platform,
             build_for=build_for,
             base_layer_dir=image_info.base_layer_dir,
         )
-
-        return [dest / archive_name]
 
     @override
     def write_metadata(self, path: pathlib.Path) -> None:
@@ -77,6 +95,27 @@ class RockcraftPackageService(PackageService):
         """
         # nop (no metadata file for Rockcraft)
 
+    @override
+    def write_artifacts_state(
+        self, artifacts: Mapping[str | None, pathlib.Path]
+    ) -> None:
+        """Write artifact-oriented packaging state.
+
+        Rockcraft's pack flow rewrites artifact state on every run, including
+        the "already packed" skip path enabled by ``always_repack=False``. The
+        base implementation refuses to replace an existing entry, so we override
+        it to pass ``overwrite=True``.
+        """
+        platform = self._build_info.platform
+        state_service = self._services.get("state")
+        state_entries: list[dict[str, state.ValueType]] = [
+            {"name": name, "path": str(path)} for name, path in artifacts.items()
+        ]
+
+        state_service.set(
+            "artifacts", platform, value=state_entries or None, overwrite=True
+        )
+
     @property
     def metadata(self) -> models.BaseMetadata:
         """Get the metadata model for this project."""
@@ -84,26 +123,28 @@ class RockcraftPackageService(PackageService):
         return models.BaseMetadata()
 
 
-def _pack(
+def _create_rock(
     *,
+    path: pathlib.Path,
     prime_dir: pathlib.Path,
     project: Project,
     project_base_image: oci.Image,
     base_digest: bytes,
-    rock_suffix: str,
     build_for: str,
     base_layer_dir: pathlib.Path,
-) -> str:
+) -> None:
     """Create the rock image for a given architecture.
 
-    :param lifecycle:
-      The lifecycle object containing the primed payload for the rock.
+    :param path:
+      The output path for the .rock artifact.
+    :param prime_dir:
+      The directory containing the primed payload for the rock.
+    :param project:
+      The project model with configuration for the rock.
     :param project_base_image:
       The Image for the base over which the payload was primed.
     :param base_digest:
       The digest of the base image, to add to the new image's metadata.
-    :param rock_suffix:
-      The suffix to append to the image's filename, after the name and version.
     :param build_for:
       The architecture of the built rock, to add as metadata.
     :param base_layer_dir:
@@ -155,13 +196,15 @@ def _pack(
     new_image.set_default_path(project.base)
 
     dumped = project.marshal()
-    services = cast(dict[str, typing.Any], dumped.get("services", {}))
-    checks = cast(dict[str, typing.Any], dumped.get("checks", {}))
+    pebble_data = PebbleData(
+        services=cast(dict[str, typing.Any], dumped.get("services", {})),
+        checks=cast(dict[str, typing.Any], dumped.get("checks", {})),
+        log_targets=cast(dict[str, typing.Any], dumped.get("log-targets", {})),
+    )
 
-    if services or checks:
+    if pebble_data:
         new_image.set_pebble_layer(
-            services=services,
-            checks=checks,
+            pebble_data=pebble_data,
             name=project.name,
             tag=version,
             summary=project.summary,
@@ -175,8 +218,11 @@ def _pack(
     # Set annotations and metadata, both dynamic and the ones based on user-provided properties
     # Also include the "created" timestamp, just before packing the image
     emit.progress("Adding metadata")
+    created = dt.datetime.now(dt.UTC).isoformat()
+    if project.base == "bare":
+        new_image.set_created(created)
     oci_annotations, rock_metadata = project.generate_metadata(
-        datetime.datetime.now(datetime.timezone.utc).isoformat(), base_digest, build_for
+        created, base_digest, build_for
     )
     new_image.set_annotations(oci_annotations)
     new_image.set_control_data(rock_metadata)
@@ -190,8 +236,5 @@ def _pack(
     emit.progress("Manifest media type added")
 
     emit.progress("Exporting to OCI archive")
-    archive_name = f"{project.name}_{project.version}_{rock_suffix}.rock"
-    new_image.to_oci_archive(tag=version, filename=archive_name)
-    emit.progress(f"Exported to OCI archive '{archive_name}'")
-
-    return archive_name
+    new_image.to_oci_archive(tag=version, filename=str(path))
+    emit.progress(f"Exported to OCI archive '{path.name}'")

@@ -1,3 +1,6 @@
+.. meta::
+    :description: Documentation for Rockcraft, the tool for assembling rocks. Rocks are OCI-compliant images with extra security features and a smaller storage footprint.
+
 Rockcraft documentation
 =======================
 
@@ -23,43 +26,71 @@ directing your focus to what really matters: the image's content.
 In this documentation
 ---------------------
 
-.. list-table::
-    :widths: 35 65
-    :header-rows: 0
+.. domain::
 
-    * - **Tutorial**
-      - :ref:`Build your first rock <tutorial-create-a-hello-world-rock>`
-    * - **Installation and setup**
-      - :ref:`how-to-quickstart-guide`
-    * - **Vocabulary and syntax**
-      - :ref:`reference-commands` • :ref:`reference-rockcraft-yaml`
-    * - **Platform compatibility**
-      - :ref:`explanation-bases` • :ref:`how-to-specify-a-base` •
-        :ref:`Build remotely using Launchpad<how-to-outsource-rock-builds-to-launchpad>`
-    * - **Software integration**
-      - :ref:`parts` • :ref:`reference-plugins` •
-        :ref:`how-to-override-a-plugins-build` •
-        :ref:`reference-extensions`
-    * - **12-factor apps**
-      - :ref:`tutorial-build-a-rock-for-a-django-app` •
-        :ref:`tutorial-build-a-rock-for-an-express-app` •
-        :ref:`tutorial-build-a-rock-for-a-fastapi-app` •
-        :ref:`tutorial-build-a-rock-for-a-flask-app` •
-        :ref:`tutorial-build-a-rock-for-a-go-app` •
-        :ref:`Set-up 12-Factor rocks <set-up-web-app-rock>` •
-        :ref:`Use rocks for 12-Factor apps <use-web-app-rock>`
-    * - **Process manager**
-      - :ref:`Pebble as entrypoint <explanation-pebble>` •
-        :ref:`Convert an entrypoint to a Pebble layer <how-to-convert-an-entrypoint-to-a-pebble-layer>`
-    * - **Hardening**
-      - :ref:`Chisel <explanation-chisel>` •
-        :ref:`Chisel rocks <how-to-chisel-a-rock>` •
-        :ref:`Migrate Docker images to chiseled rocks <how-to-migrate-a-docker-image-to-a-chiselled-rock>` •
-        :ref:`Install a custom slice <how-to-install-a-custom-package-slice>` •
-        :ref:`Define a non root user <how-to-add-an-internal-user>`
-    * - **Distribution**
-      - :ref:`Publish a rock to a registry <how-to-publish-a-rock-to-a-registry>` •
-        :ref:`Use the Rockcraft pack GitHub Action<how-to-use-the-rockcraft-pack-github-action>`
+    .. slice:: Get started
+
+        :doc:`Build your first rock </tutorial/hello-world>`
+        :doc:`Quickstart guide </how-to/get-started>`
+
+    .. slice:: Base
+
+        :doc:`Overview </explanation/bases>`
+        :doc:`Specify a base </how-to/crafting/specify-a-base>`
+        :doc:`Upgrade to the newest base </how-to/change-from-ubuntu2404-to-ubuntu2604>`
+
+    .. slice:: Configuration
+
+        :doc:`About parts </reference/parts-and-steps>`
+        :doc:`rockcraft.yaml </reference/rockcraft-yaml>`
+
+    .. slice:: Plugins
+
+        :doc:`Override a plugin's build </how-to/crafting/override-a-plugins-build>`
+        :doc:`Plugins available </reference/plugins>`
+
+    .. slice:: Rockcraft CLI
+
+        :doc:`Commands </reference/commands>`
+
+    .. slice:: 12-factor apps
+
+        :doc:`Flask tutorial </tutorial/flask>`
+        :doc:`Django tutorial </tutorial/django>`
+        :doc:`Go tutorial </tutorial/go>`
+        :doc:`Express tutorial </tutorial/express>`
+        :doc:`FastAPI tutorial </tutorial/fastapi>`
+        :doc:`Spring Boot tutorial </tutorial/springboot>`
+        :doc:`Extensions </reference/extensions/index>`
+        :doc:`Set-up 12-Factor rocks </how-to/web-app-rocks/set-up-web-app-rock>`
+        :doc:`Use rocks for 12-Factor apps </how-to/web-app-rocks/use-web-app-rock>`
+
+    .. slice:: Process manager
+
+        :doc:`Pebble as entrypoint </explanation/pebble>`
+        :doc:`Convert an entrypoint to a Pebble layer </how-to/crafting/convert-to-pebble-layer>`
+
+    .. slice:: Hardening
+
+        :doc:`Chisel </explanation/chisel>`
+        :doc:`Chisel rocks </how-to/chiseling/chisel-existing-rock>`
+        :doc:`Migrate Docker images to chiseled rocks </how-to/crafting/migrate-to-chiselled-rock>`
+        :doc:`Install a custom slice </how-to/chiseling/install-slice>`
+        :doc:`Define a non root user </how-to/crafting/add-internal-user-to-a-rock>`
+
+    .. slice:: Build workflows
+
+        :doc:`Multi-architecture builds </how-to/crafting/outsource-rock-builds-to-launchpad>`
+        :doc:`Pack a rock in a monorepo </how-to/crafting/pack-a-rock-in-a-monorepo>`
+
+    .. slice:: Distribution
+
+        :doc:`Use the Rockcraft pack GitHub Action </how-to/crafting/rockcraft-pack-action>`
+        :doc:`Publish a rock to a registry </how-to/crafting/publish-a-rock>`
+
+    .. slice:: Ubuntu Pro
+
+        :doc:`Pack a Pro-compliant rock </how-to/crafting/pack-a-pro-rock>`
 
 How this documentation is organized
 -----------------------------------

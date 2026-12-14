@@ -1,9 +1,12 @@
+.. meta::
+    :description: The practical, goal-oriented documentation for Rockcraft. These guides provide directions for completing tasks and solving problems with Rockcraft.
+
 .. _how-to:
 
 How-to guides
 =============
 
-These guides accompany you through crafting, chiselling, and publishing rocks with
+These guides accompany you through crafting, chiseling, and publishing rocks with
 Rockcraft.
 
 
@@ -16,9 +19,11 @@ either locally or remotely, and then published to an image registry.
 
 - :ref:`how-to-migrate-a-docker-image-to-a-chiselled-rock`
 - :ref:`how-to-publish-a-rock-to-a-registry`
+- :ref:`how-to-pack-a-pro-rock`
+- :ref:`how-to-pack-a-rock-in-a-monorepo`
 
 
-Chiselling
+Chiseling
 ----------
 
 Containers often contain redundant or unneeded software in their baseline systems.
@@ -26,13 +31,13 @@ Chisel cuts software collections into manageable slices that can layered within 
 make them leaner.
 
 - :ref:`how-to-chisel-a-rock`
-- :ref:`how-to-create-a-package-slice-for-chisel`
+- :ref:`how-to-install-a-custom-package-slice`
 
 
 12-factor web app rocks
 -----------------------
 
-Rocks are especiallys suitable as containers for 12-factor apps and their components.
+Rocks are especially suitable as containers for 12-factor apps and their components.
 
 - :ref:`how-to-manage-a-12-factor-app-rock`
 
@@ -52,6 +57,7 @@ contribute to it.
 
     get-started
     crafting/index
-    chiselling/index
+    chiseling/index
     Rocks for 12-factor apps <web-app-rocks/index>
     documentation/index
+    change-from-ubuntu2404-to-ubuntu2604

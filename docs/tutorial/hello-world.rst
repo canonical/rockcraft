@@ -1,7 +1,14 @@
+.. meta::
+    :description: Learn to assemble a rock with Rockcraft. In this tutorial, we create a very small rock that prints a "Hello, world!" message to the log.
+
 .. _tutorial-create-a-hello-world-rock:
 
 Create a "Hello World" rock
 ===========================
+
+This tutorial guides you through the process of packaging a rock with Rockcraft.
+
+It should take around 10 minutes to complete.
 
 Setup your environment
 ----------------------

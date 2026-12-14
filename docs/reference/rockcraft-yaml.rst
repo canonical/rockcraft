@@ -1,3 +1,6 @@
+.. meta::
+    :description: Configuration reference for all keys in rockcraft.yaml.
+
 .. _reference-rockcraft-yaml:
 
 rockcraft.yaml
@@ -55,7 +58,6 @@ Top-level keys
 .. kitbash-field:: rockcraft.models.Project checks
     :override-type: dict[str, str]
 
-
 .. _rockcraft-yaml-extensions:
 
 extensions
@@ -83,8 +85,16 @@ boilerplate keys from the listed extensions will be added to the project file.
 Platform keys
 -------------
 
+.. |star| replace:: rock
+.. |Starcraft| replace:: Rockcraft
+
 .. kitbash-field:: rockcraft.models.Project platforms
     :override-type: dict[str, Platform]
+
+    **Naming rules**
+
+    .. include:: ../common/craft-application/reference/strict-platform-names.rst
+        :start-after: ------------
 
 .. kitbash-field:: craft_application.models.Platform build_on
     :prepend-name: platforms.<platform-name>
@@ -93,6 +103,7 @@ Platform keys
 .. kitbash-field:: craft_application.models.Platform build_for
     :prepend-name: platforms.<platform-name>
     :override-type: str | list[str]
+
 
 
 .. _rockcraft-yaml-part-keys:
@@ -159,6 +170,9 @@ Part keys
 .. kitbash-field:: craft_parts.parts.PartSpec overlay_script
     :prepend-name: parts.<part-name>
 
+.. kitbash-field:: craft_parts.parts.PartSpec override_overlay
+    :prepend-name: parts.<part-name>
+
 .. Build step keys
 
 .. kitbash-field:: craft_parts.parts.PartSpec build_environment
@@ -219,3 +233,27 @@ Part keys
 
 .. kitbash-field:: craft_parts.permissions.Permissions mode
     :prepend-name: parts.<part-name>.permissions.<permission>
+
+
+.. _rockcraft-yaml-log-target-keys:
+
+Log target keys
+---------------
+
+.. kitbash-field:: rockcraft.models.Project log_targets
+    :override-type: dict[str, LogTarget]
+
+.. kitbash-field:: rockcraft.pebble.LogTarget override
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget type
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget location
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget services
+    :prepend-name: log-targets.<log-target-name>
+
+.. kitbash-field:: rockcraft.pebble.LogTarget labels
+    :prepend-name: log-targets.<log-target-name>

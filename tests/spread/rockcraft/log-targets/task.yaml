@@ -1,0 +1,38 @@
+summary: Pebble log-targets test
+
+prepare: |
+  # Detach the receiver's standard streams, otherwise spread waits for it to exit
+  python3 loki_receiver.py received.log < /dev/null > receiver.log 2>&1 &
+  echo $! > receiver.pid
+
+restore: |
+  if [ -f receiver.pid ]; then
+    kill "$(cat receiver.pid)" || true
+  fi
+  docker rm -f log-targets-test || true
+  rm -f receiver.pid receiver.log received.log ./*.rock
+
+debug: |
+  cat receiver.log || true
+  cat received.log || true
+  docker logs log-targets-test || true
+
+execute: |
+  run_rockcraft pack
+
+  test -f log-targets-test_latest_amd64.rock
+
+  sudo rockcraft.skopeo --insecure-policy copy oci-archive:log-targets-test_latest_amd64.rock docker-daemon:log-targets-test:latest
+  docker images log-targets-test:latest
+
+  # Use the host network so that the log target at localhost reaches the receiver
+  docker run -d --network host --name log-targets-test log-targets-test
+
+  # The log target is part of the Pebble plan
+  docker exec log-targets-test pebble plan | MATCH "test-loki:"
+  docker exec log-targets-test pebble plan | MATCH "location: http://localhost:3100/loki/api/v1/push"
+
+  # The service's logs are forwarded to the log target, with the configured labels
+  retry -n 10 --wait 2 sh -c 'grep -q "Hello from the log-targets test" received.log'
+  grep "Hello from the log-targets test" received.log | MATCH '"pebble_service": "greeter"'
+  grep "Hello from the log-targets test" received.log | MATCH '"source": "rockcraft-spread"'

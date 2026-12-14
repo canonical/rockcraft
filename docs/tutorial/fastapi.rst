@@ -1,3 +1,6 @@
+.. meta::
+    :description: Learn the process of making a FastAPI app into a rock. In this tutorial, we use the fastapi-framework extension to bootstrap and test the contents of the rock.
+
 .. _tutorial-build-a-rock-for-a-fastapi-app:
 
 Build a rock for a FastAPI app
@@ -7,10 +10,12 @@ In this tutorial, we'll create a simple FastAPI app and learn how to
 containerise it in a rock with Rockcraft's
 :ref:`fastapi-framework <reference-fastapi-framework>` extension.
 
+It should take 25 minutes for you to complete.
+
 Setup
 =====
 
-.. include:: /reuse/tutorial/setup_edge.rst
+.. include:: /reuse/tutorial/setup_stable.rst
 
 Finally, create an empty project directory:
 
@@ -48,8 +53,11 @@ In the same directory, put the following code into a new file,
     :caption: ~/fastapi-hello-world/app.py
     :language: python
 
-Run the FastAPI app using ``fastapi dev app.py --port 8000`` to verify
-that it works.
+Run the FastAPI app to verify that it works:
+
+.. code-block:: bash
+
+    fastapi dev app.py --port 8000
 
 Test the FastAPI app by using ``curl`` to send a request to the root
 endpoint. We'll need a new shell of the VM for this -- in a separate terminal,
@@ -89,11 +97,22 @@ From the ``~/fastapi-hello-world`` directory, initialize the rock:
 The project file will automatically be created in the project's working
 directory as ``rockcraft.yaml``.
 
-Check out the contents of ``rockcraft.yaml``:
+The ``platforms`` key must match the architecture of your host. Check
+the architecture of your system:
 
 .. code-block:: bash
 
-    cat rockcraft.yaml
+    dpkg --print-architecture
+
+In ``rockcraft.yaml``, verify that the ``platforms`` key includes
+your host architecture and that the ``name`` is
+``fastapi-hello-world``.
+
+Inspect the contents of ``rockcraft.yaml`` using the following command:
+
+.. code-block:: bash
+
+    less rockcraft.yaml
 
 The top of the file should look similar to the following snippet:
 
@@ -101,9 +120,10 @@ The top of the file should look similar to the following snippet:
     :caption: ~/fastapi-hello-world/rockcraft.yaml
 
     name: fastapi-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
-    # for more information about bases and using 'bare' bases for chiselled rocks
-    base: ubuntu@24.04 # the base environment for this FastAPI app
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
+    # for more information about bases and bare bases
+    base: bare
+    build-base: ubuntu@24.04
     version: '0.1' # just for humans. Semantic versioning is recommended
     summary: A summary of your FastAPI app # 79 char long summary
     description: |
@@ -119,15 +139,6 @@ The top of the file should look similar to the following snippet:
         # ppc64el:
         # s390x:
 
-Verify that the ``name`` is ``fastapi-hello-world``.
-
-The ``platforms`` key must match the architecture of your host. Check
-the architecture of your system:
-
-.. code-block:: bash
-
-    dpkg --print-architecture
-
 Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
 
 .. note::
@@ -138,15 +149,6 @@ Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
     The ``name``, ``version`` and ``platform`` all influence the name of the
     generated ``.rock`` file.
 
-As the ``fastapi-framework`` extension is still experimental, export the
-environment variable ``ROCKCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS``:
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: bash
-    :start-after: [docs:experimental]
-    :end-before: [docs:experimental-end]
-    :dedent: 2
-
 Pack the rock:
 
 .. literalinclude:: code/fastapi/task.yaml
@@ -154,36 +156,6 @@ Pack the rock:
     :start-after: [docs:pack]
     :end-before: [docs:pack-end]
     :dedent: 2
-
-.. warning::
-   There is a `known connectivity issue with LXD and Docker
-   <lxd-docker-connectivity-issue_>`_. If we see a
-   networking issue such as "*A network related operation failed in a context
-   of no network access*" or ``Client.Timeout``, we need to allow egress network
-   traffic to flow from the managed LXD bridge.
-
-   First, run ``lxc network list`` to show the available networks. The
-   bridge will have ``TYPE: bridge`` and ``MANAGED: YES``. Save the name to an
-   environment variable:
-
-   .. code-block::
-
-       NETWORK_BRIDGE=<name of managed LXD bridge>
-
-   Then, update the network traffic flow using:
-
-   .. code-block::
-
-       sudo iptables  -I DOCKER-USER -i $NETWORK_BRIDGE -j ACCEPT
-       sudo ip6tables -I DOCKER-USER -i $NETWORK_BRIDGE -j ACCEPT
-       sudo iptables  -I DOCKER-USER -o $NETWORK_BRIDGE -m conntrack \
-         --ctstate RELATED,ESTABLISHED -j ACCEPT
-       sudo ip6tables -I DOCKER-USER -o $NETWORK_BRIDGE -m conntrack \
-         --ctstate RELATED,ESTABLISHED -j ACCEPT
-
-Depending on the network, this step can take a couple of minutes to finish.
-Since FastAPI is an experimental extension,
-``ROCKCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS`` must be enabled.
 
 Once Rockcraft has finished packing the FastAPI rock, we'll find a new file in
 the project's working directory (an `OCI <OCI_image_spec_>`_ archive) with
@@ -194,9 +166,6 @@ the ``.rock`` extension:
     :start-after: [docs:ls-rock]
     :end-before: [docs:ls-rock-end]
     :dedent: 2
-
-The created rock is about 75MB in size. We will reduce its size later in this
-tutorial.
 
 .. note::
     If we changed the ``name`` or ``version`` in the project file or are not
@@ -240,6 +209,11 @@ The output should list the FastAPI container image, along with its tag, ID and
 size:
 
 .. terminal::
+    :user: ubuntu
+    :host: rock-dev
+    :dir: ~/fastapi-hello-world
+
+    sudo docker images fastapi-hello-world:0.1
 
     REPOSITORY            TAG       IMAGE ID       CREATED       SIZE
     fastapi-hello-world   0.1       30c7e5aed202   2 weeks ago   193MB
@@ -285,6 +259,11 @@ As a result, Pebble will give us the logs for the
 We should expect to see something similar to this:
 
 .. terminal::
+    :user: ubuntu
+    :host: rock-dev
+    :dir: ~/fastapi-hello-world
+
+    sudo docker exec fastapi-hello-world pebble logs fastapi
 
     2024-10-01T06:32:50.180Z [fastapi] INFO:     Started server process [12]
     2024-10-01T06:32:50.181Z [fastapi] INFO:     Waiting for application startup.
@@ -309,109 +288,13 @@ respective image for now:
     :end-before: [docs:stop-docker-end]
     :dedent: 2
 
-Chisel the rock
-===============
-
-This is an optional but recommended step, especially if we're looking to
-deploy the rock into a production environment. With :ref:`explanation-chisel`
-we can produce lean and production-ready rocks by getting rid of all the
-contents that are not needed for the FastAPI app to run. This results
-in a much smaller rock with a reduced attack surface.
-
-.. note::
-    It is recommended to run chiselled images in production. For development,
-    we may prefer non-chiselled images as they will include additional
-    development tooling (such as for debugging).
-
-The first step towards chiselling the rock is to ensure we are using a
-``bare`` :ref:`base <explanation-bases>`.
-
-So that we can compare the size after chiselling, open the project
-file and change the ``version`` (e.g. to ``0.1-chiselled``).
-The top of the ``rockcraft.yaml`` file should look similar to the following:
-
-.. code-block:: yaml
-    :caption: ~/fastapi-hello-world/rockcraft.yaml
-    :emphasize-lines: 6
-
-    name: fastapi-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
-    # for more information about bases and using 'bare' bases for chiselled rocks
-    base: bare # as an alternative, an ubuntu base can be used
-    build-base: ubuntu@24.04 # build-base is required when the base is bare
-    version: '0.1-chiselled'
-    summary: A summary of your FastAPI app # 79 char long summary
-    description: |
-        This is fastapi project's description. You have a paragraph or two to tell the
-        most important story about it. Keep it under 100 words though,
-        we live in tweetspace and your description wants to look good in the
-        container registries out there.
-    # the platforms this rock should be built on and run on.
-    # you can check your architecture with `dpkg --print-architecture`
-    platforms:
-        amd64:
-        # arm64:
-        # ppc64el:
-        # s390x:
-
-Pack the rock with the new ``bare`` base:
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: bash
-    :start-after: [docs:chisel-pack]
-    :end-before: [docs:chisel-pack-end]
-    :dedent: 2
-
-As before, verify that the new rock was created:
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: bash
-    :start-after: [docs:ls-bare-rock]
-    :end-before: [docs:ls-bare-rock-end]
-    :dedent: 2
-
-We'll verify that the new FastAPI rock is now approximately **35% smaller**
-in size! And that's just because of the simple change of ``base``.
-
-And the functionality is still the same. As before, we can confirm this by
-running the rock with Docker
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: text
-    :start-after: [docs:docker-run-chisel]
-    :end-before: [docs:docker-run-chisel-end]
-    :dedent: 2
-
-and then using the same ``curl`` request:
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: text
-    :start-after: [docs:curl-fastapi-bare-rock]
-    :end-before: [docs:curl-fastapi-bare-rock-end]
-    :dedent: 2
-
-The FastAPI app should still respond with
-``{"message":"Hello World"}``.
-
-Cleanup
-~~~~~~~
-
-And that's it. We can now stop the container and remove the corresponding
-image:
-
-.. literalinclude:: code/fastapi/task.yaml
-    :language: bash
-    :start-after: [docs:stop-docker-chisel]
-    :end-before: [docs:stop-docker-chisel-end]
-    :dedent: 2
-
 .. _update-fastapi-application:
 
 Update the FastAPI app
 ======================
 
 As a final step, let's update our app. For example,
-we want to add a new ``/time`` endpoint which returns the current time.
+we want to add a new ``/time`` endpoint which returns the current time in UTC.
 
 Start by opening the ``app.py`` file in a text editor and update the code to
 look like the following:
@@ -429,8 +312,8 @@ The top of the ``rockcraft.yaml`` file should look similar to the following:
     :emphasize-lines: 6
 
     name: fastapi-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
-    # for more information about bases and using 'bare' bases for chiselled rocks
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
+    # for more information about bases and bare bases
     base: bare
     build-base: ubuntu@24.04
     version: '0.2'
@@ -475,7 +358,7 @@ Finally, use ``curl`` to send a request to the ``/time`` endpoint:
     :end-before: [docs:curl-time-end]
     :dedent: 2
 
-The updated app should respond with the current date and time (e.g.
+The updated app should respond with the current date and time in UTC (e.g.
 ``{"value":"2024-10-01 06:53:54\n"}``).
 
 .. note::
@@ -508,14 +391,21 @@ following:
     :end-before: [docs:cleanup-end]
     :dedent: 2
 
-We can also clean the Multipass instance up.
-Start by exiting it:
+We can also clean the Multipass instance up. First, we need to leave the VM
+and return to the host. During setup, ``newgrp docker`` opened a shell nested
+inside the VM shell, so we need to run ``exit`` twice.
+
+Leave the nested shell by running:
 
 .. code-block:: bash
 
     exit
 
-And then we can proceed with its deletion:
+The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
+shell. Leave the VM shell by running ``exit`` again. The prompt now shows the
+host shell, and we're back on the host.
+
+From the host, we can proceed with deleting the instance:
 
 .. code-block:: bash
 
@@ -566,6 +456,3 @@ your changes are not taking effect (e.g. the ``/time``
 :ref:`endpoint <update-fastapi-application>` is returning a
 404), try running ``rockcraft clean`` and pack the rock again with
 ``rockcraft pack``.
-
-.. _`lxd-docker-connectivity-issue`: https://documentation.ubuntu.com/lxd/en/latest/howto/network_bridge_firewalld/#prevent-connectivity-issues-with-lxd-and-docker
-.. _`install-multipass`: https://multipass.run/docs/install-multipass

@@ -1,5 +1,5 @@
 .. meta::
-    :description: Learn about notable features, fixes and documentation updates in Rockcraft 1.17.
+    :description: Release notes for Rockcraft 1.17.
 
 .. _release-1.17:
 
@@ -122,6 +122,23 @@ Rockcraft 1.17.0
 
 - `#1069 <https://github.com/canonical/rockcraft/issues/1069>`__ schema: ubuntu\@26.04 should not be a valid build-base for now.
 - `craft-application #986 <https://github.com/canonical/craft-application/issues/986>`__ craft-application is using outdated distro-support package.
+
+
+Rockcraft 1.17.1
+~~~~~~~~~~~~~~~~
+
+- The version of Chisel included in Rockcraft correctly handles slices for the ``ubuntu@26.04`` base.
+
+
+Rockcraft 1.17.2
+~~~~~~~~~~~~~~~~
+
+- The ``org.opencontainers.image.ref.name`` key is no longer added to the rock's image manifest, following the
+  `OCI spec <https://specs.opencontainers.org/image-spec/annotations/?v=v1.1.1#pre-defined-annotation-keys>`__'s
+  recommendation.
+- Rocks with the ``bare`` base no longer include the ``org.opencontainers.image.base.digest`` annotation key,
+  as bare rocks have no base images.
+
 
 Contributors
 ------------

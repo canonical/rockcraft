@@ -18,10 +18,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from craft_application import Application, AppMetadata, errors
-from overrides import override  # type: ignore[reportUnknownVariableType]
 
 from rockcraft import plugins
 from rockcraft.models import project
@@ -34,9 +33,12 @@ APP_METADATA = AppMetadata(
     summary="A tool to create OCI images",
     ProjectClass=project.Project,
     source_ignore_patterns=["*.rock"],
-    docs_url="https://documentation.ubuntu.com/rockcraft/{version}",
+    docs_url="https://ubuntu.com/containers/rockcraft/docs/{version}",
     check_supported_base=True,
     artifact_type="rock",
+    enable_pro_support=True,
+    always_repack=False,
+    allow_git_build_root=True,
 )
 
 
@@ -65,8 +67,6 @@ class Rockcraft(Application):
         # pylint: disable=import-outside-toplevel
         from craft_parts.features import Features
 
-        # enable the craft-parts Features that we use here, right before
-        # loading the project and validating its parts.
         Features(enable_overlay=True)
 
     def _get_build_base(self) -> str | None:

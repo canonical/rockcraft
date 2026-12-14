@@ -1,3 +1,6 @@
+.. meta::
+    :description: The explanatory documentation for Rockcraft. These explanations aid in understanding the concepts and relationships of Rockcraft as a complete system.
+
 .. _explanation:
 
 Explanation
@@ -11,9 +14,8 @@ Overview
 --------
 
 Rockcraft was created to build secure, stable container images. Read on for a bird's-eye
-view of what sets Rockcraft and rocks apart from similar tools.
+view of what sets rocks apart from similar tools.
 
-- :ref:`explanation-why-use-rockcraft`
 - :ref:`explanation-rocks`
 
 Rockcraft is commonly used alongside Chisel slices to pack the smallest set of files
@@ -64,7 +66,6 @@ communicating with local processes, and storing user credentials.
     :hidden:
 
     Cryptographic technology <cryptography>
-    rockcraft
     chisel
     overlay-step
     rocks
@@ -76,3 +77,4 @@ communicating with local processes, and storing user credentials.
     /common/craft-parts/explanation/lifecycle
     /common/craft-parts/explanation/dump_plugin
     usrmerge
+    documentation

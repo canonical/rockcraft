@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import datetime
+import datetime as dt
 import os
 import subprocess
 from pathlib import Path
@@ -29,8 +29,8 @@ from craft_platforms import DebianArchitecture
 from craft_providers.bases import ubuntu
 from rockcraft.models import Project
 from rockcraft.models.project import Platform
-from rockcraft.pebble import Service
-from rockcraft.services.project import RockcraftProjectService
+from rockcraft.pebble import LogTarget, Service
+from rockcraft.services.project import APT_UPGRADE_PART, RockcraftProjectService
 
 _ARCH_MAPPING = {"x86": "amd64", "x64": "amd64"}
 try:
@@ -105,7 +105,7 @@ class DevelProject(Project):
     "development", but we want to test the behavior anyway.
     """
 
-    base: str  # type: ignore[assignment]
+    base: str  # ty: ignore[incompatible-attribute-override]
 
 
 @pytest.fixture
@@ -425,6 +425,87 @@ def test_project_entrypoint_command_absent(yaml_loaded_data):
     assert project.entrypoint_command is None
 
 
+def test_project_log_targets_absent(yaml_loaded_data):
+    project = Project.unmarshal(yaml_loaded_data)
+    assert project.log_targets is None
+    assert "log-targets" not in project.marshal()
+
+
+def test_project_log_targets(yaml_loaded_data):
+    log_targets = {
+        "loki-target": {
+            "override": "merge",
+            "type": "loki",
+            "location": "http://10.0.0.1:3100/loki/api/v1/push",
+            "services": ["all", "-no-args-command-service"],
+            "labels": {"env": "production"},
+        },
+        "otel-target": {
+            "override": "replace",
+            "type": "opentelemetry",
+            "location": "http://10.0.0.1:4318",
+            "services": ["test-service"],
+        },
+        "syslog-target": {
+            "override": "merge",
+            "type": "syslog",
+            "location": "udp://10.0.0.1:514",
+        },
+    }
+    yaml_loaded_data["log-targets"] = log_targets
+
+    project = load_project_yaml(yaml_loaded_data)
+
+    assert project.log_targets == {
+        name: LogTarget.model_validate(target) for name, target in log_targets.items()
+    }
+    assert project.marshal()["log-targets"] == log_targets
+
+
+@pytest.mark.parametrize(
+    ("log_target", "expected_msg"),
+    [
+        pytest.param(
+            {"override": "merge", "type": "loki"},
+            "- field 'location' required in 'log-targets.my-target' configuration",
+            id="missing-location",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "bad", "location": "http://localhost"},
+            "- input should be 'loki', 'opentelemetry' or 'syslog' "
+            "(in field 'log-targets.my-target.type', input: 'bad')",
+            id="bad-type",
+        ),
+        pytest.param(
+            {"override": "merge", "type": "syslog", "location": "http://localhost:514"},
+            "- invalid location 'http://localhost:514' for 'syslog' log target: "
+            "must be a URL with scheme 'tcp' or 'udp' "
+            "(in field 'log-targets.my-target'",
+            id="bad-location",
+        ),
+        pytest.param(
+            {
+                "override": "merge",
+                "type": "loki",
+                "location": "http://localhost:3100",
+                "labels": {"pebble_service": "foo"},
+            },
+            "- label 'pebble_service' uses reserved prefix 'pebble_' "
+            "(in field 'log-targets.my-target.labels'",
+            id="reserved-label",
+        ),
+    ],
+)
+def test_project_log_targets_invalid(yaml_loaded_data, log_target, expected_msg):
+    yaml_loaded_data["log-targets"] = {"my-target": log_target}
+
+    with pytest.raises(CraftValidationError) as err:
+        load_project_yaml(yaml_loaded_data)
+
+    assert str(err.value).startswith("Bad rockcraft.yaml content:\n")
+    assert expected_msg in str(err.value)
+
+
 def test_project_build_base(yaml_loaded_data):
     yaml_loaded_data["build-base"] = "ubuntu@22.04"
 
@@ -656,18 +737,20 @@ def test_project_load(check, yaml_loaded_data, fake_services):
             "plugin": "nil",
             "stage-snaps": ["pebble/latest/stable"],
             "stage": ["bin/pebble"],
-            "override-prime": str(
+            "override-prime": (
                 "craftctl default\n"
                 "/bin/mkdir -p var/lib/pebble/default/layers\n"
-                "/bin/chmod 777 var/lib/pebble/default"
+                "/bin/chmod 1777 var/lib/pebble/default"
             ),
         }
     }
+    apt_upgrade_part = {"_apt-upgrade": APT_UPGRADE_PART}
     project_service = cast(RockcraftProjectService, fake_services.get("project"))
 
     project_yaml = project_service.get().marshal()
     # The Pebble part should be added to the loaded data
     yaml_loaded_data["parts"].update(pebble_part)
+    yaml_loaded_data["parts"].update(apt_upgrade_part)
 
     assert project_yaml == yaml_loaded_data
 
@@ -708,7 +791,7 @@ def pebble_project(pebble_spec) -> str:
 
 def test_project_generate_metadata(yaml_loaded_data):
     project = Project.unmarshal(yaml_loaded_data)
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now = dt.datetime.now(dt.UTC).isoformat()
 
     digest = "a1b2c3"  # mock digest
     oci_annotations, rock_metadata = project.generate_metadata(
@@ -717,7 +800,6 @@ def test_project_generate_metadata(yaml_loaded_data):
     assert oci_annotations == {
         "org.opencontainers.image.version": yaml_loaded_data["version"],
         "org.opencontainers.image.title": yaml_loaded_data["title"],
-        "org.opencontainers.image.ref.name": yaml_loaded_data["name"],
         "org.opencontainers.image.licenses": yaml_loaded_data["license"],
         "org.opencontainers.image.created": now,
         "org.opencontainers.image.base.digest": digest,
@@ -757,13 +839,32 @@ def test_metadata_base_devel(yaml_loaded_data):
     yaml_loaded_data["build-base"] = "devel"
     project = Project.unmarshal(yaml_loaded_data)
 
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now = dt.datetime.now(dt.UTC).isoformat()
     digest = "a1b2c3"  # mock digest
 
     _, rock_metadata = project.generate_metadata(
         now, bytes.fromhex(digest), DebianArchitecture.from_host()
     )
     assert rock_metadata["grade"] == "devel"
+
+
+def test_metadata_base_bare(yaml_loaded_data):
+    yaml_loaded_data["base"] = "bare"
+    yaml_loaded_data["build-base"] = "ubuntu@24.04"
+    yaml_loaded_data["parts"]["foo"] = {
+        "plugin": "nil",
+        "stage-packages": ["hello"],
+    }  # Avoid validation error for no overlay with bare base
+    project = Project.unmarshal(yaml_loaded_data)
+
+    now = dt.datetime.now(dt.UTC).isoformat()
+    digest = "a1b2c3"  # mock digest
+
+    oci_annotations, rock_metadata = project.generate_metadata(
+        now, bytes.fromhex(digest), DebianArchitecture.from_host()
+    )
+    assert "base-digest" not in rock_metadata
+    assert "org.opencontainers.image.base.digest" not in oci_annotations
 
 
 EXPECTED_DUMPED_YAML = f"""\

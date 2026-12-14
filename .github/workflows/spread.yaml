@@ -1,4 +1,4 @@
-name: Spread
+name: Spread tests for source
 on:
   pull_request:
   push:
@@ -9,24 +9,38 @@ on:
 
 jobs:
   snap-build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
+    outputs:
+      source-files: ${{ steps.filter.outputs.source-files }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Check which files changed
+        id: filter
+        uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
+        with:
+          # Combine multiple negation checks into a union (¬A ∧ ¬B ∧ ¬C), because individual entries are checked independently (A ∨ B ∨ C).
+          # If we ever need to filter only for docs, glob 'docs/**/*' and '**/*.md'
+          filters: |
+            source-files:
+              - '!({docs/**,*.md,**/*.md,.readthedocs.yaml})'
       - name: Build snap
-        uses: canonical/action-build@v1
         id: rockcraft
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1.3.0
+        if: ${{ steps.filter.outputs.source-files == 'true' || github.event_name == 'schedule' }}
       - name: Upload snap artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.filter.outputs.source-files == 'true' || github.event_name == 'schedule' }}
         with:
           name: snap
           path: ${{ steps.rockcraft.outputs.snap }}
 
-  snap-tests:
-    runs-on: [self-hosted, spread-installed]
+  source-spread-tests:
+    runs-on: [self-hosted, spread-enabled]
     needs: [snap-build]
+    if: ${{ needs.snap-build.outputs.source-files == 'true' || github.event_name == 'schedule' }}
 
     steps:
       - name: Cleanup job workspace
@@ -34,17 +48,45 @@ jobs:
           rm -rf "${{ github.workspace }}"
           mkdir "${{ github.workspace }}"
       - name: Checkout rockcraft
-        uses: actions/checkout@v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           submodules: true
       - name: Download snap artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: snap
           path: tests
-      - name: Run spread
-        run: spread
+
+      - name: Check Ubuntu Pro token
+        id: pro-token
+        env:
+          UBUNTU_PRO_TOKEN: ${{ secrets.UBUNTU_PRO_TOKEN }}
+        run: |
+          if [ -z "$UBUNTU_PRO_TOKEN" ]; then
+            if [ "${{ github.event.pull_request.head.repo.full_name }}" == "canonical/rockcraft" ]; then
+              echo "Error: UBUNTU_PRO_TOKEN is not set."
+              exit 1
+            else
+              echo "Warning: UBUNTU_PRO_TOKEN is not set. Skipping Pro tests"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Run Ubuntu Pro spread tests
+        if: steps.pro-token.outputs.skip != 'true'
+        uses: canonical/starflow/run-spread@main
+        env:
+          UBUNTU_PRO_TOKEN: ${{ secrets.UBUNTU_PRO_TOKEN }}
+        with:
+          args: openstack:tests/spread/pro/
+          junit-name: pro
+
+      - name: Run source spread tests
+        uses: canonical/starflow/run-spread@main
+        with:
+          args: openstack:...tests...
+          junit-name: source
 
       - name: Discard spread workers
         if: always()

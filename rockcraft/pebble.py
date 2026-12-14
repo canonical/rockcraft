@@ -16,8 +16,11 @@
 
 """Pebble metadata and configuration helpers."""
 
+import dataclasses
 import enum
+import urllib.parse
 from collections.abc import Mapping
+from copy import deepcopy
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -26,6 +29,7 @@ import pydantic
 import yaml
 from craft_application.errors import CraftValidationError
 from craft_application.models import CraftBaseModel
+from craft_application.util import ProServices
 from craft_cli import emit
 
 
@@ -353,6 +357,138 @@ class Service(CraftBaseModel):
     )
 
 
+LogTargetType = Literal["loki", "opentelemetry", "syslog"]
+"""The protocol used to forward logs to a log target."""
+
+_LOG_TARGET_SCHEMES: dict[str, tuple[str, ...]] = {
+    "loki": ("http", "https"),
+    "opentelemetry": ("http", "https"),
+    "syslog": ("tcp", "udp"),
+}
+
+
+class LogTarget(CraftBaseModel):
+    """Lightweight schema validation for a Pebble log target.
+
+    Based on
+    https://canonical-pebble.readthedocs-hosted.com/en/latest/reference/layer-specification/
+    """
+
+    override: Literal["merge", "replace"] = pydantic.Field(
+        description="Whether to replace pre-existing log target definitions or merge them.",
+    )
+    """How this log target definition is combined with another same-named log target.
+
+    The value ``merge`` will ensure that values in this layer specification are merged
+    over existing definitions, whereas ``replace`` will entirely override an existing
+    log target spec in the plan with the same name.
+    """
+    type: LogTargetType = pydantic.Field(
+        description="The type of log target, which determines the format of the logs.",
+        examples=["loki", "opentelemetry", "syslog"],
+    )
+    """The type of log target, which determines the format in which logs are sent.
+
+    - ``loki``: use the Grafana Loki protocol.
+    - ``opentelemetry``: use the OpenTelemetry protocol (OTLP).
+    - ``syslog``: use the syslog protocol.
+    """
+    location: str = pydantic.Field(
+        description="The URL of the remote log target.",
+        examples=[
+            "http://10.0.0.1:3100/loki/api/v1/push",
+            "http://10.0.0.1:4318",
+            "tcp://10.0.0.1:514",
+        ],
+    )
+    """The URL of the remote log target.
+
+    For ``loki``, this must be the fully-qualified URL of the push API, including the
+    API endpoint. For ``opentelemetry``, this must include the TCP port (normally 4318)
+    without the API endpoint. For ``syslog``, this must use the ``tcp://`` or
+    ``udp://`` scheme.
+    """
+    services: list[str] | None = pydantic.Field(
+        default=None,
+        description="The services whose logs will be sent to this target.",
+        examples=[["all"], ["svc1", "svc2"], ["all", "-svc1"]],
+    )
+    """The services whose logs will be sent to this target.
+
+    Use the special keyword ``all`` to match all services in the plan. Prefix a
+    service name with a minus (for example ``-svc1``) to remove a previously added
+    service. ``-all`` will remove all services.
+    """
+    labels: dict[str, str] | None = pydantic.Field(
+        default=None,
+        description="Labels to set on the outgoing logs.",
+        examples=[{"env": "production", "owner": "$OWNER"}],
+    )
+    """Labels to set on the outgoing logs.
+
+    Label values may contain environment variables such as ``$ENV_VAR``, which are
+    substituted using the environment of the corresponding service. Label names
+    starting with ``pebble_`` are reserved.
+    """
+
+    @pydantic.field_validator("services")
+    @classmethod
+    def _validate_services(cls, services: list[str] | None) -> list[str] | None:
+        if services is None:
+            return services
+        for service in services:
+            if not service.removeprefix("-").strip():
+                raise ValueError(f"invalid service name {service!r}")
+        return services
+
+    @pydantic.field_validator("labels")
+    @classmethod
+    def _validate_labels(cls, labels: dict[str, str] | None) -> dict[str, str] | None:
+        if labels is None:
+            return labels
+        for name in labels:
+            if not name.strip():
+                raise ValueError("label names cannot be empty or whitespace")
+            if name.startswith("pebble_"):
+                raise ValueError(f"label {name!r} uses reserved prefix 'pebble_'")
+        return labels
+
+    @pydantic.model_validator(mode="after")
+    def _validate_type_specifics(self) -> "LogTarget":
+        schemes = _LOG_TARGET_SCHEMES[self.type]
+        try:
+            parsed = urllib.parse.urlparse(self.location)
+            port = parsed.port
+        except ValueError as err:
+            raise ValueError(
+                f"invalid location {self.location!r} for {self.type!r} log target: "
+                f"{err}"
+            ) from err
+        if parsed.scheme not in schemes or not parsed.hostname:
+            raise ValueError(
+                f"invalid location {self.location!r} for {self.type!r} log target: "
+                f"must be a URL with scheme {' or '.join(repr(s) for s in schemes)}"
+            )
+        if self.type == "syslog" and port is None:
+            raise ValueError(
+                f"invalid location {self.location!r} for 'syslog' log target: "
+                "must include a port"
+            )
+        return self
+
+
+@dataclasses.dataclass(frozen=True)
+class PebbleData:
+    """The marshalled Pebble entries to write into a rock's Pebble layer."""
+
+    services: dict[str, Any] = dataclasses.field(default_factory=dict)
+    checks: dict[str, Any] = dataclasses.field(default_factory=dict)
+    log_targets: dict[str, Any] = dataclasses.field(default_factory=dict)
+
+    def __bool__(self) -> bool:
+        return bool(self.services or self.checks or self.log_targets)
+
+
 class Pebble:
     """Handles the Pebble metadata information and setup operations."""
 
@@ -365,8 +501,10 @@ class Pebble:
         "plugin": "nil",
         "stage-snaps": ["pebble/latest/stable"],
         # We need this because "services" is Optional, but the directory must exist
+        # and be writable by a non-root run-user. The sticky bit prevents users from
+        # deleting or renaming entries owned by other users.
         "override-prime": str(
-            f"craftctl default\n/bin/mkdir -p {PEBBLE_LAYERS_PATH}\n/bin/chmod 777 {PEBBLE_PATH}"
+            f"craftctl default\n/bin/mkdir -p {PEBBLE_LAYERS_PATH}\n/bin/chmod 1777 {PEBBLE_PATH}"
         ),
     }
     # The part spec for 25.10 and newer; pebble is in "usr/bin/pebble" because of the
@@ -432,7 +570,7 @@ class Pebble:
 
         tmp_pebble_layers_path = target_dir / self.PEBBLE_LAYERS_PATH
         tmp_pebble_layers_path.mkdir(parents=True)
-        (target_dir / self.PEBBLE_PATH).chmod(0o777)
+        (target_dir / self.PEBBLE_PATH).chmod(0o1777)
 
         tmp_new_layer = tmp_pebble_layers_path / new_layer_name
         with tmp_new_layer.open("w", encoding="utf-8") as layer_fd:
@@ -496,7 +634,17 @@ def add_pebble_part(project: dict[str, Any]) -> None:
         # don't try to add the relevant pebble part if base is missing
         # (friendly error message will be presented later from pydantic)
         return
-    pebble_part = Pebble.get_part_spec(build_base)
+    pebble_part = deepcopy(Pebble.get_part_spec(build_base))
+
+    if ProServices.pro_client_exists() and (
+        ProServices.get_pro_services()
+        & {
+            "fips",
+            "fips-preview",
+            "fips-updates",
+        }
+    ):
+        pebble_part["stage-snaps"] = ["pebble/fips/stable"]
 
     parts = project["parts"]
     if "pebble" in parts:

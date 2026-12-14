@@ -19,11 +19,11 @@
 import re
 import typing
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal, override
 
 import craft_cli
 import pydantic
-import spdx_lookup  # type: ignore[import-untyped]
+import spdx_lookup
 from craft_application.models import (
     Platform,
 )
@@ -32,21 +32,23 @@ from craft_application.models.base import alias_generator
 from craft_application.models.project import DevelBaseInfo
 from craft_platforms import DebianArchitecture
 from craft_providers import bases
-from craft_providers.bases import BuilddBaseAlias
 from craft_providers.errors import BaseConfigurationError
-from typing_extensions import override
+from pydantic import GetCoreSchemaHandler
+from pydantic_core import core_schema
 
 from rockcraft.architectures import SUPPORTED_ARCHS
 from rockcraft.parts import part_has_overlay
-from rockcraft.pebble import Check, Service
+from rockcraft.pebble import Check, LogTarget, Service
 from rockcraft.usernames import SUPPORTED_GLOBAL_USERNAMES
 from rockcraft.utils import parse_command
 
-# pyright workaround
-if TYPE_CHECKING:
-    _RunUser = str | None
-else:
-    _RunUser = Literal[tuple(SUPPORTED_GLOBAL_USERNAMES)] | None
+
+class _RunUser(str):
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source_type: str, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.literal_schema(list(SUPPORTED_GLOBAL_USERNAMES.keys()))
 
 
 MESSAGE_ENTRYPOINT_CHANGED = (
@@ -66,6 +68,7 @@ BaseT = Literal[
     "ubuntu@24.04",
     "ubuntu@25.10",
     "ubuntu@26.04",
+    "ubuntu@26.10",
 ]
 BuildBaseT = typing.Annotated[
     Literal[
@@ -73,6 +76,8 @@ BuildBaseT = typing.Annotated[
         "ubuntu@22.04",
         "ubuntu@24.04",
         "ubuntu@25.10",
+        "ubuntu@26.04",
+        "ubuntu@26.10",
         "devel",
     ]
     | None,
@@ -84,10 +89,10 @@ class Project(BaseProject):
     """Rockcraft project definition."""
 
     # Type of summary is Optional[str] in BaseProject
-    summary: str = pydantic.Field(  # type: ignore[reportIncompatibleVariableOverride]
+    summary: str = pydantic.Field(  # ty: ignore[incompatible-mutable-override]
         description="A short, single line description of the rock."
     )
-    description: str = pydantic.Field(  # type: ignore[reportIncompatibleVariableOverride]
+    description: str = pydantic.Field(  # ty: ignore[incompatible-mutable-override]
         description="A full description of the rock, potentially including multiple paragraphs."
     )
     """A full description of the rock, potentially including multiple paragraphs.
@@ -98,7 +103,7 @@ class Project(BaseProject):
         default=None,
         description="Additional environment variables for the base image's OCI environment.",
     )
-    run_user: _RunUser = pydantic.Field(
+    run_user: _RunUser | None = pydantic.Field(
         default=None, description="The default OCI user. If unset, runs as root."
     )
     """The default OCI user. Must be a shared user.
@@ -119,6 +124,31 @@ class Project(BaseProject):
         default=None,
         description="Health checks for this rock.",
     )
+    log_targets: dict[str, LogTarget] | None = pydantic.Field(
+        default=None,
+        description="Remote log receivers to which the rock's service logs are sent.",
+        examples=[
+            {
+                "my-loki": {
+                    "override": "replace",
+                    "type": "loki",
+                    "location": "http://10.0.0.1:3100/loki/api/v1/push",
+                    "services": ["all"],
+                    "labels": {"env": "production", "owner": "$OWNER"},
+                },
+            },
+        ],
+    )
+    """Remote log receivers to which the rock's service logs are sent.
+
+    This map of log targets is added to the Pebble configuration layer conforming to
+    the :external+pebble:ref:`layer specification <layer-specification>`.
+
+    .. note::
+
+        The services listed in each log target's ``services`` key aren't currently
+        validated against the services defined in the project.
+    """
     entrypoint_service: str | None = pydantic.Field(
         default=None,
         description=(
@@ -160,7 +190,7 @@ class Project(BaseProject):
 
     This key is mutually incompatible with the ``entrypoint-service`` key.
     """
-    base: BaseT = pydantic.Field(  # type: ignore[reportIncompatibleVariableOverride]
+    base: BaseT = pydantic.Field(  # ty: ignore[incompatible-mutable-override]
         description="The base system image for the rock.",
     )
     """
@@ -171,7 +201,7 @@ class Project(BaseProject):
     which is typically used with static binaries or
     :ref:`Chisel slices <explanation-chisel>`.
     """
-    build_base: BuildBaseT = pydantic.Field(  # type: ignore[reportIncompatibleVariableOverride]
+    build_base: BuildBaseT = pydantic.Field(  # ty: ignore[incompatible-mutable-override]
         default=None, description="The system used to build the rock."
     )
     """The system and version that will be used during the rock's build, but not
@@ -219,7 +249,7 @@ class Project(BaseProject):
     def _check_unsupported_options(cls, values: Mapping[str, Any]) -> Mapping[str, Any]:
         """Before validation, check if unsupported fields exist. Exit if so."""
         # pylint: disable=unused-argument
-        unsupported_msg = str(
+        unsupported_msg = (
             "The fields 'entrypoint', 'cmd' and 'env' are not supported in "
             "Rockcraft. All rocks have Pebble as their entrypoint, so you must "
             "use 'services' to define your container application and "
@@ -286,12 +316,12 @@ class Project(BaseProject):
             # This is the license name we use on our stores.
             return license
 
-        lic: spdx_lookup.License | None = spdx_lookup.by_id(license)  # type: ignore[reportUnknownMemberType]
+        lic: spdx_lookup.License | None = spdx_lookup.by_id(license)
         if lic is None:
             raise ValueError(
                 f"License {license} not valid. It must be either 'proprietary' or in SPDX format.",
             )
-        return str(lic.id)  # type: ignore[reportUnknownMemberType]
+        return str(lic.id)
 
     @pydantic.model_validator(mode="before")
     @classmethod
@@ -406,7 +436,6 @@ class Project(BaseProject):
             "version": self.version,
             "created": generation_time,
             "base": self.base,
-            "base-digest": base_digest.hex(),
             # `architecture` "looks like" a string since it inherits from it, but serialization
             # represents it as a DebianArchitecture, which comes out wrong (see rockcraft#992)
             # instead, explicitly cast it to just be an actual string
@@ -420,9 +449,7 @@ class Project(BaseProject):
         annotations = {
             "org.opencontainers.image.version": self.version,
             "org.opencontainers.image.title": self.title,
-            "org.opencontainers.image.ref.name": self.name,
             "org.opencontainers.image.created": generation_time,
-            "org.opencontainers.image.base.digest": base_digest.hex(),
             "org.opencontainers.image.description": re.sub(
                 r"\n{2,}", "\n", self.summary
             )
@@ -430,6 +457,12 @@ class Project(BaseProject):
         }
         if self.license:
             annotations["org.opencontainers.image.licenses"] = self.license
+
+        # The base digest is only valid for non-bare bases, since there isn't an image
+        # sharing the zero-indexed layers with the target image for a bare-based image.
+        if self.base != "bare":
+            metadata["base-digest"] = base_digest.hex()
+            annotations["org.opencontainers.image.base.digest"] = base_digest.hex()
 
         return (annotations, metadata)
 
@@ -491,9 +524,4 @@ class Project(BaseProject):
     @classmethod
     @override
     def _get_devel_bases(cls) -> Iterable[DevelBaseInfo]:
-        return [
-            DevelBaseInfo(
-                current_devel_base=BuilddBaseAlias.RESOLUTE,
-                devel_base=BuilddBaseAlias.DEVEL,
-            )
-        ]
+        return []

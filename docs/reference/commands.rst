@@ -1,11 +1,10 @@
+.. meta::
+    :description: Rockcraft CLI command reference.
+
 .. _reference-commands:
 
 Commands
 ========
-
-.. Use a hidden table of contents to ensure that documentation is read.
-
-.. include:: commands/toc.rst
 
 .. _reference-commands-lifecycle:
 
@@ -23,7 +22,6 @@ Extension commands
 ------------------
 
 .. include:: commands/extensions-commands.rst
-
 
 Other commands
 --------------
