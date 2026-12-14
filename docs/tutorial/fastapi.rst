@@ -97,11 +97,22 @@ From the ``~/fastapi-hello-world`` directory, initialize the rock:
 The project file will automatically be created in the project's working
 directory as ``rockcraft.yaml``.
 
-Check out the contents of ``rockcraft.yaml``:
+The ``platforms`` key must match the architecture of your host. Check
+the architecture of your system:
 
 .. code-block:: bash
 
-    cat rockcraft.yaml
+    dpkg --print-architecture
+
+In ``rockcraft.yaml``, verify that the ``platforms`` key includes
+your host architecture and that the ``name`` is
+``fastapi-hello-world``.
+
+Inspect the contents of ``rockcraft.yaml`` using the following command:
+
+.. code-block:: bash
+
+    less rockcraft.yaml
 
 The top of the file should look similar to the following snippet:
 
@@ -109,7 +120,7 @@ The top of the file should look similar to the following snippet:
     :caption: ~/fastapi-hello-world/rockcraft.yaml
 
     name: fastapi-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
     # for more information about bases and bare bases
     base: bare
     build-base: ubuntu@24.04
@@ -127,15 +138,6 @@ The top of the file should look similar to the following snippet:
         # arm64:
         # ppc64el:
         # s390x:
-
-Verify that the ``name`` is ``fastapi-hello-world``.
-
-The ``platforms`` key must match the architecture of your host. Check
-the architecture of your system:
-
-.. code-block:: bash
-
-    dpkg --print-architecture
 
 Edit the ``platforms`` key in ``rockcraft.yaml`` if required.
 
@@ -310,7 +312,7 @@ The top of the ``rockcraft.yaml`` file should look similar to the following:
     :emphasize-lines: 6
 
     name: fastapi-hello-world
-    # see https://documentation.ubuntu.com/rockcraft/latest/explanation/bases/
+    # see https://ubuntu.com/containers/rockcraft/docs/latest/explanation/bases/
     # for more information about bases and bare bases
     base: bare
     build-base: ubuntu@24.04
@@ -389,14 +391,21 @@ following:
     :end-before: [docs:cleanup-end]
     :dedent: 2
 
-We can also clean the Multipass instance up.
-Start by exiting it:
+We can also clean the Multipass instance up. First, we need to leave the VM
+and return to the host. During setup, ``newgrp docker`` opened a shell nested
+inside the VM shell, so we need to run ``exit`` twice.
+
+Leave the nested shell by running:
 
 .. code-block:: bash
 
     exit
 
-And then we can proceed with its deletion:
+The prompt still shows ``ubuntu@rock-dev``, because we're back in the VM
+shell. Leave the VM shell by running ``exit`` again. The prompt now shows the
+host shell, and we're back on the host.
+
+From the host, we can proceed with deleting the instance:
 
 .. code-block:: bash
 

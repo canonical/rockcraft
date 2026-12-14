@@ -20,8 +20,8 @@ lightweight image.
     experimental.
 
     Part names added by the extension vary by Ubuntu version. On Ubuntu 22.04 LTS
-    and Ubuntu 24.04 LTS, write ``extension/part``. On Ubuntu 26.04 LTS and
-    higher, write ``extension.part``. For rocks with ``base: bare``, follow the
+    and Ubuntu 24.04 LTS, write ``extension/part``. On Ubuntu 26.04 LTS,
+    write ``extension.part``. For rocks with ``base: bare``, follow the
     convention for the configured ``build-base``.
 
 The Flask extension supports both synchronous and asynchronous
@@ -43,6 +43,17 @@ in the application's directory. To inspect the parts, services, and other config
 contributed by the extension, run ``rockcraft expand-extensions`` in the same directory as the
 ``rockcraft.yaml`` file.
 
+The collapsible block below is the complete project file that
+``rockcraft init --profile flask-framework``
+generates. Rockcraft replaces ``{{name}}`` with the project name and ``{{versioned_url}}``
+with the address of this documentation.
+
+.. dropdown:: Complete rockcraft.yaml
+
+   .. literalinclude:: ../../../rockcraft/templates/flask-framework/rockcraft.yaml.j2
+      :caption: rockcraft.yaml
+      :language: yaml+jinja
+
 .. _reference-flask-framework-project-requirements:
 
 Project requirements
@@ -50,15 +61,82 @@ Project requirements
 
 There are 2 requirements to be able to use the ``flask-framework`` extension:
 
-1. There must be a ``requirements.txt``  or ``pyproject.toml`` file in the root of the project with
-   ``Flask`` declared as a dependency
-2. The project must include a Web Server Gateway Interface (WSGI) app with the path ``app:app``.
-   This means there must be an ``app.py`` file at the root of the project where the Flask object
-   is named ``app``.
+1. There must be a ``requirements.txt`` or ``pyproject.toml`` file in the root of the project with
+   ``Flask`` declared as a dependency. On Ubuntu 26.04 LTS, you can use a
+   :ref:`uv project <reference-flask-framework-uv>` instead, in which case the extension
+   doesn't check for this dependency.
+2. The project must include a Web Server Gateway Interface (WSGI) app. The extension
+   looks for a global variable named ``app`` or ``application`` in these files,
+   in this order:
+
+   - ``app.py``, then ``main.py``, at the root of the project.
+   - ``__init__.py``, then ``app.py``, then ``main.py`` in each of the ``app``
+     and ``src`` directories, and in the directory named like the ``name`` in
+     the project file, with any ``-`` replaced by ``_``.
+
+   If no such variable exists, the extension looks for an application factory
+   function named ``create_app`` or ``make_app`` in the same files and calls it
+   at startup.
 
 For the project to make use of asynchronous Gunicorn workers:
 
 - The ``requirements.txt`` or ``pyproject.toml`` file must include ``gevent`` as a dependency.
+
+.. _reference-flask-framework-prime:
+
+Included or excluded files
+--------------------------
+
+Some files, if they exist, are included by default in the rock. These include:
+``app``, ``app.py``, ``main.py``, ``src``, ``migrate``, ``migrate.sh``,
+``migrate.py``, ``static``, ``templates``. Any other file or directory, such
+as an additional Python module that your app imports, isn't included unless you
+list it in ``prime``. If none of these exist and ``prime`` isn't set, the whole
+project is included, except ``node_modules``, ``.git``, ``.yarn`` and ``*.rock``.
+
+The ``prime`` key specifies the files to be included or excluded from
+the rock upon ``rockcraft pack``. Prefix each entry with ``flask/app/`` (Ubuntu
+22.04 LTS and Ubuntu 24.04 LTS) or ``app/`` (Ubuntu 26.04 LTS),
+followed by the path relative to the project root. For example:
+
+.. tab-set::
+
+    .. tab-item:: Ubuntu 22.04 LTS and Ubuntu 24.04 LTS
+        :sync: base-22-24
+
+        .. code-block:: yaml
+          :caption: rockcraft.yaml
+
+          parts:
+            flask-framework/install-app:
+              prime:
+                - flask/app/.env
+                - flask/app/app.py
+                - flask/app/webapp
+                - flask/app/templates
+                - flask/app/static
+
+    .. tab-item:: Ubuntu 26.04 LTS
+        :sync: base-26-plus
+
+        .. code-block:: yaml
+          :caption: rockcraft.yaml
+
+          parts:
+            flask-framework.install-app:
+              prime:
+                - app/.env
+                - app/app.py
+                - app/webapp
+                - app/templates
+                - app/static
+
+The ``prime`` key supports glob patterns to define the list of files. See :ref:`filesets_explanation`
+for the various ways you can specify files in your rock.
+
+Adding the ``prime`` key to the project file overrides the default files to be included.
+Files are excluded from the rock by defining ``prime`` and omitting the file to
+be excluded.
 
 .. _reference-flask-framework-uv:
 
@@ -74,7 +152,7 @@ uv projects
         application with the Python plugin and installs dependencies from
         ``requirements.txt`` or ``pyproject.toml``.
 
-    .. tab-item:: Ubuntu 26.04 LTS and higher
+    .. tab-item:: Ubuntu 26.04 LTS
         :sync: base-26-plus
 
         If both a ``uv.lock`` and a ``pyproject.toml`` file are present in the
@@ -97,7 +175,9 @@ App dependencies
 The ``stage-packages`` key specifies all additional dependencies. If the Flask app
 has its own special dependencies, this key must declare them.
 
-The following example specifies the ``libpq-dev`` package:
+The following example specifies the ``libpq-dev`` package. For rocks built
+on the ``bare`` base, list slices instead. Instead of ``libpq-dev``, for example, you'd
+list ``libpq5_libs``.
 
 .. tab-set::
 
@@ -113,7 +193,7 @@ The following example specifies the ``libpq-dev`` package:
                 # list required packages or slices for your Flask app below.
                 - libpq-dev
 
-    .. tab-item:: Ubuntu 26.04 LTS and higher
+    .. tab-item:: Ubuntu 26.04 LTS
         :sync: base-26-plus
 
         .. code-block:: yaml
@@ -166,8 +246,9 @@ for more information.
 Gunicorn worker selection
 -------------------------
 
-If the project has gevent as a dependency, Rockcraft automatically updates the
-pebble plan to spawn asynchronous Gunicorn workers.
+If ``gevent`` is listed as a dependency in either the ``requirements.txt`` or
+``pyproject.toml`` file, Rockcraft sets the Gunicorn worker to
+``gevent`` in the Pebble plan. Otherwise, it uses ``sync``.
 
 When the project instead needs synchronous workers, you can override the worker
 type by adding ``--args flask sync`` to the Docker command that launches the
@@ -177,58 +258,6 @@ rock:
 
    docker run --name flask-container -d -p 8000:8000 flask-image:1.0 \
    --args flask sync
-
-.. _reference-flask-framework-prime:
-
-Included or excluded files
---------------------------
-
-Some files, if they exist, are included by default in the rock. These include:
-``app``, ``app.py``, ``migrate``, ``migrate.sh``, ``migrate.py``, ``static``,
-``templates``.
-
-The ``prime`` key specifies the files to be included or excluded from
-the rock upon ``rockcraft pack``, following the ``app/<filename>`` notation. For
-example:
-
-.. tab-set::
-
-    .. tab-item:: Ubuntu 22.04 LTS and Ubuntu 24.04 LTS
-        :sync: base-22-24
-
-        .. code-block:: yaml
-          :caption: rockcraft.yaml
-
-          parts:
-            flask-framework/install-app:
-              prime:
-                - flask/app/.env
-                - flask/app/app.py
-                - flask/app/webapp
-                - flask/app/templates
-                - flask/app/static
-
-    .. tab-item:: Ubuntu 26.04 LTS and higher
-        :sync: base-26-plus
-
-        .. code-block:: yaml
-          :caption: rockcraft.yaml
-
-          parts:
-            flask-framework.install-app:
-              prime:
-                - app/.env
-                - app/app.py
-                - app/webapp
-                - app/templates
-                - app/static
-
-The ``prime`` key supports glob patterns to define the list of files. See :ref:`filesets_explanation`
-for the various ways you can specify files in your rock.
-
-Adding the ``prime`` key to the project file overrides the default files to be included.
-Files are excluded from the rock by defining ``prime`` and omitting the file to
-be excluded.
 
 Useful links
 ------------

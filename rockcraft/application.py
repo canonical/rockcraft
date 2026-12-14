@@ -18,10 +18,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from craft_application import Application, AppMetadata, errors
-from typing_extensions import override
 
 from rockcraft import plugins
 from rockcraft.models import project
@@ -34,7 +33,7 @@ APP_METADATA = AppMetadata(
     summary="A tool to create OCI images",
     ProjectClass=project.Project,
     source_ignore_patterns=["*.rock"],
-    docs_url="https://documentation.ubuntu.com/rockcraft/{version}",
+    docs_url="https://ubuntu.com/containers/rockcraft/docs/{version}",
     check_supported_base=True,
     artifact_type="rock",
     enable_pro_support=True,

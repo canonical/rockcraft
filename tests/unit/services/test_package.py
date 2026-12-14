@@ -14,13 +14,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from craft_application import ServiceFactory, errors
 from craft_platforms import DebianArchitecture
 from rockcraft.models import Project
 from rockcraft.oci import Image
+from rockcraft.pebble import PebbleData
 from rockcraft.services import package
 
 
@@ -305,8 +306,11 @@ def test_create_rock(
     image.set_cmd.assert_called_once_with(expected_cmd)
     image.set_default_path.assert_called_once_with(project.base)
     image.set_pebble_layer.assert_called_once_with(
-        services=project.marshal().get("services", {}),
-        checks=project.marshal().get("checks", {}),
+        pebble_data=PebbleData(
+            services=cast(dict[str, Any], project.marshal().get("services", {})),
+            checks=cast(dict[str, Any], project.marshal().get("checks", {})),
+            log_targets=cast(dict[str, Any], project.marshal().get("log-targets", {})),
+        ),
         name=project.name,
         tag=tag,
         summary=project.summary,
