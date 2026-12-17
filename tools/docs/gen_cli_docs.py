@@ -98,23 +98,36 @@ def main(docs_dir):
         g = group_path.open("w")
 
         for cmd_class in sorted(group.commands, key=lambda c: c.name):
+            # Hidden commands, such as aliases, aren't shown in the CLI help.
+            if cmd_class.hidden:
+                continue
             cmd = cmd_class({"app": app.app, "services": app.services})
             p = _CustomArgumentParser(help_builder)
             cmd.fill_parser(p)
 
             options = {}
             required = []
+            usage_args = []
             options_str = " "
 
-            for action in sorted(p._actions, key=lambda a: a.dest):
+            # Keep the parser's order so positional arguments appear in the usage
+            # line in the order the command expects them, as in `rockcraft help`.
+            for action in p._actions:
+                # Options hidden from the CLI help are hidden here too.
+                if action.help == argparse.SUPPRESS:
+                    continue
+                # argparse leaves metavar as None unless the command sets it.
+                names = action.option_strings or [action.metavar or action.dest]
+                if not action.option_strings:
+                    usage_args.append(f"<{names[0]}>")
                 if action.required:
-                    required.append((action.dest, ([action.metavar], action.help)))
+                    required.append((action.dest, (names, action.help)))
                 elif action.option_strings and action.dest not in global_options:
                     options[action.dest] = (action.option_strings, action.help)
 
             if options or global_options:
                 options_str += "[options]"
-            required_str = "".join([(" <%s>" % vl[0]) for d, (vl, h) in required])
+            required_str = "".join(f" {arg}" for arg in usage_args)
 
             g.write(command_page_header(cmd, options_str, required_str))
             g.write(make_section("Required", required))
